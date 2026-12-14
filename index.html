@@ -559,9 +559,8 @@
             measurementId: "G-Z7H3LMKPQX"
         };
 
-        const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
+        const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=RGsTQaTUS&password=4Uv8rV&type=m3u_plus";
         const DB_PATH = "kbs_config/lista_iptv_url";
-        const DB_M3U_PATH = "kbs_config/lista_iptv_m3u";
 
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
@@ -569,7 +568,6 @@
         const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         let currentIptvUrl = DEFAULT_IPTV_URL;
-        let currentIptvM3uText = "";
         let isGoogleLoggedIn = false;
         let channelsLoadedOnce = false;
         let dbListenerStarted = false;
@@ -866,30 +864,20 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         }
 
-        async function fetchComTimeout(url, ms = 3500) {
+        async function fetchComTimeout(url, ms = 4000) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), ms);
             try {
                 const resp = await fetch(url, { signal: controller.signal, cache: "no-store" });
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
-                const buf = await resp.arrayBuffer();
-                const rawText = new TextDecoder("utf-8", { fatal: false }).decode(buf);
-                if (rawText.trim().startsWith("{")) {
-                    try {
-                        const parsedJson = JSON.parse(rawText);
-                        if (typeof parsedJson.contents === "string") return parsedJson.contents;
-                        if (typeof parsedJson.data === "string") return parsedJson.data;
-                        if (typeof parsedJson.url === "string") return parsedJson.url;
-                    } catch (_) {}
-                }
-                return rawText;
+                return await resp.text();
             } finally {
                 clearTimeout(timer);
             }
         }
 
         async function buscarTextoM3U(endpoint) {
-            const texto = await fetchComTimeout(endpoint, 3500);
+            const texto = await fetchComTimeout(endpoint, 4000);
             if (!texto || !texto.includes('#EXTM3U')) throw new Error("Sem #EXTM3U");
             const canaisRemotos = parseM3U(texto);
             if (!canaisRemotos.length) throw new Error("Sem canais");
@@ -904,16 +892,6 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             playerChannelGroup.innerText = "MODO TURBO ATIVO";
 
             const canaisKBS = parseM3U(m3uLocal);
-
-            if (typeof currentIptvM3uText === "string" && currentIptvM3uText.includes('#EXTM3U')) {
-                const canaisFirebase = parseM3U(currentIptvM3uText);
-                if (canaisFirebase.length > 0) {
-                    setListTurboLoading(false);
-                    renderizarCanais([...canaisKBS, ...canaisFirebase]);
-                    return;
-                }
-            }
-
             const urlLimpa = (url || DEFAULT_IPTV_URL).trim();
             const isHttpsPage = window.location.protocol === "https:";
             const urlCandidata = (!isHttpsPage || /^https:\/\//i.test(urlLimpa))
@@ -922,13 +900,9 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
             const promessas = [
                 buscarTextoM3U(urlCandidata),
-                buscarTextoM3U(`https://api.allorigins.win/get?url=${encodeURIComponent(urlLimpa)}`),
                 buscarTextoM3U(`https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`),
                 buscarTextoM3U(`https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`),
-                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`),
-                buscarTextoM3U(`https://cors.x2u.in/${urlLimpa}`),
-                buscarTextoM3U(`https://proxy.killcors.com/?url=${encodeURIComponent(urlLimpa)}`),
-                buscarTextoM3U(`https://api.cors.lol/?url=${encodeURIComponent(urlLimpa)}`)
+                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`)
             ];
 
             try {
@@ -940,7 +914,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 topLoadingBar.classList.remove('active');
                 channelLoaderBox.classList.remove('active');
                 playerChannelName.innerText = "SERVIDOR BLOQUEOU ACESSO EXTERNO";
-                playerChannelGroup.innerText = "SSL/CORS BLOQUEADO NO NAVEGADOR OU PROXY";
+                playerChannelGroup.innerText = "CONFIGURE O WORKER HTTPS NO FIREBASE";
                 statusText.innerText = "ERRO";
                 statusDot.className = "dot loading";
             }
@@ -972,14 +946,6 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                     currentIptvUrl = novaUrl;
 
                     if (mudou && isGoogleLoggedIn && listaSelect.value === "iptv_firebase") {
-                        carregarListaRemota(currentIptvUrl);
-                    }
-                });
-
-                db.ref(DB_M3U_PATH).on("value", (snap) => {
-                    const val = snap.val();
-                    currentIptvM3uText = typeof val === "string" ? val : "";
-                    if (isGoogleLoggedIn && listaSelect.value === "iptv_firebase" && currentIptvM3uText.includes('#EXTM3U')) {
                         carregarListaRemota(currentIptvUrl);
                     }
                 });
