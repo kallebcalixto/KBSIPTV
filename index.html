@@ -41,10 +41,10 @@
         ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
 
         /* ================= TELA DE LOGIN GOOGLE ================= */
-        #auth-gate {
+        #google-login-gate {
             position: fixed;
             inset: 0;
-            background: radial-gradient(circle at top, rgba(229, 9, 20, 0.16), rgba(16, 16, 20, 0.98) 65%);
+            background: radial-gradient(circle at top, rgba(229, 9, 20, 0.16), rgba(16, 16, 20, 0.98) 68%);
             backdrop-filter: blur(12px);
             z-index: 100;
             display: flex;
@@ -53,46 +53,46 @@
             padding: 20px;
         }
 
-        #auth-gate.hidden {
+        #google-login-gate.hidden {
             display: none;
         }
 
-        .auth-card {
+        .google-login-card {
             width: 100%;
-            max-width: 420px;
+            max-width: 400px;
             background: #18181f;
             border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 16px;
-            padding: 32px 26px;
+            padding: 30px 24px;
             text-align: center;
-            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
         }
 
-        .auth-brand {
-            font-size: 1.5rem;
+        .google-login-title {
+            font-size: 1.4rem;
             font-weight: 900;
             letter-spacing: -0.5px;
             margin-bottom: 10px;
         }
 
-        .auth-brand span {
+        .google-login-title span {
             color: var(--netflix-red);
         }
 
-        .auth-desc {
-            font-size: 0.85rem;
+        .google-login-desc {
+            font-size: 0.84rem;
             color: #a3aab8;
             line-height: 1.5;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
-        .btn-google {
+        .btn-google-signin {
             width: 100%;
             background: #ffffff;
             color: #111116;
             border: none;
             border-radius: 10px;
-            padding: 13px 18px;
+            padding: 13px 16px;
             font-family: 'Inter', sans-serif;
             font-size: 0.88rem;
             font-weight: 800;
@@ -104,16 +104,12 @@
             transition: transform 0.15s ease, opacity 0.15s ease;
         }
 
-        .btn-google:hover {
-            opacity: 0.95;
-        }
-
-        .btn-google:active {
+        .btn-google-signin:active {
             transform: scale(0.98);
         }
 
-        .auth-error {
-            margin-top: 14px;
+        .google-login-error {
+            margin-top: 12px;
             font-size: 0.78rem;
             color: #f87171;
             min-height: 18px;
@@ -184,7 +180,7 @@
             gap: 8px;
         }
 
-        .source-select, .btn-logout {
+        .source-select, .btn-google-signout {
             background: rgba(31, 31, 36, 0.9);
             color: #fff;
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -198,15 +194,15 @@
             white-space: nowrap;
         }
 
-        .source-select:hover, .btn-logout:hover {
+        .source-select:hover, .btn-google-signout:hover {
             border-color: var(--netflix-red);
         }
 
-        .user-tag {
+        .google-user-label {
             font-size: 0.7rem;
             color: #cbd5e1;
             font-weight: 600;
-            max-width: 150px;
+            max-width: 140px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -435,7 +431,7 @@
                 flex: 0 0 115px;
                 height: 75px;
             }
-            .user-tag {
+            .google-user-label {
                 display: none;
             }
         }
@@ -443,15 +439,15 @@
 </head>
 <body>
 
-    <div id="auth-gate">
-        <div class="auth-card">
-            <div class="auth-brand">📺 KBS TV <span>PRO</span></div>
-            <div class="auth-desc">Entre com a sua conta Google para acessar os canais ao vivo e a grade completa.</div>
-            <button id="btn-google-login" type="button" class="btn-google">
+    <div id="google-login-gate">
+        <div class="google-login-card">
+            <div class="google-login-title">📺 KBS TV <span>PRO</span></div>
+            <div class="google-login-desc">Faça login com sua conta Google para entrar e assistir aos canais.</div>
+            <button id="btn-google-signin" type="button" class="btn-google-signin">
                 <span>G</span>
-                <span>Entrar com Google</span>
+                <span>Entrar com Conta Google</span>
             </button>
-            <div id="auth-error" class="auth-error"></div>
+            <div id="google-login-error" class="google-login-error"></div>
         </div>
     </div>
 
@@ -462,12 +458,12 @@
     <header>
         <div class="brand-logo">📺 KBS TV <span>PRO</span></div>
         <div class="header-controls">
-            <span id="user-display" class="user-tag"></span>
+            <span id="google-user-label" class="google-user-label"></span>
             <select id="lista-select" class="source-select" title="Escolher Lista">
                 <option value="local">Lista KBS TV</option>
                 <option value="iptv_firebase">Lista IPTV</option>
             </select>
-            <button id="btn-logout" type="button" class="btn-logout" title="Sair da conta Google">Sair</button>
+            <button id="btn-google-signout" type="button" class="btn-google-signout" title="Sair">Sair</button>
             <div class="live-pill">
                 <div id="status-dot" class="dot"></div>
                 <span id="status-text">AO VIVO</span>
@@ -515,15 +511,15 @@
         const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         let currentIptvUrl = DEFAULT_IPTV_URL;
-        let isAuthenticated = false;
-        let playerInitialized = false;
-        let dbListenerAttached = false;
+        let isGoogleLoggedIn = false;
+        let channelsLoadedOnce = false;
+        let dbListenerStarted = false;
 
-        const authGate = document.getElementById("auth-gate");
-        const btnGoogleLogin = document.getElementById("btn-google-login");
-        const btnLogout = document.getElementById("btn-logout");
-        const authError = document.getElementById("auth-error");
-        const userDisplay = document.getElementById("user-display");
+        const googleLoginGate = document.getElementById("google-login-gate");
+        const btnGoogleSignIn = document.getElementById("btn-google-signin");
+        const btnGoogleSignOut = document.getElementById("btn-google-signout");
+        const googleLoginError = document.getElementById("google-login-error");
+        const googleUserLabel = document.getElementById("google-user-label");
 
         const video = document.getElementById('video');
         const roletaContainer = document.getElementById('roleta-container');
@@ -562,7 +558,7 @@
         }
 
         function showUI() {
-            if (!isAuthenticated) return;
+            if (!isGoogleLoggedIn) return;
             document.body.classList.remove('hide-ui');
             clearTimeout(uiTimeout);
             uiTimeout = setTimeout(() => {
@@ -575,7 +571,7 @@
         window.addEventListener('keydown', showUI);
 
         function ativarTelaCheiaInicial() {
-            if (!isAuthenticated) return;
+            if (!isGoogleLoggedIn) return;
             video.muted = false;
             video.play().catch(() => {});
             const elem = document.documentElement;
@@ -601,7 +597,7 @@
 
         function startAntiStall() {
             setInterval(() => {
-                if (!isAuthenticated) return;
+                if (!isGoogleLoggedIn) return;
                 if (currentUrl && !video.paused && canaisArray.length > 0) {
                     if (video.currentTime === lastTime) {
                         stallCount++;
@@ -624,8 +620,8 @@
         }
 
         function tocar(canalObj, elemento, index) {
-            if (!isAuthenticated) {
-                authGate.classList.remove("hidden");
+            if (!isGoogleLoggedIn) {
+                googleLoginGate.classList.remove("hidden");
                 return;
             }
             if (!canalObj) return;
@@ -739,7 +735,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         function renderizarCanais(listaCanais) {
-            if (!isAuthenticated) return;
+            if (!isGoogleLoggedIn) return;
             const limite = 300;
             const exibidos = listaCanais.slice(0, limite);
             canaisArray = exibidos;
@@ -786,7 +782,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         async function carregarListaRemota(url) {
-            if (!isAuthenticated) return;
+            if (!isGoogleLoggedIn) return;
             setLoadingState(true, "Carregando KBS TV + IPTV...");
             playerChannelName.innerText = "CARREGANDO LISTA...";
             playerChannelGroup.innerText = "CONECTANDO AO SERVIDOR";
@@ -818,7 +814,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         listaSelect.addEventListener('change', (e) => {
-            if (!isAuthenticated) return;
+            if (!isGoogleLoggedIn) return;
             const val = e.target.value;
             if (val === 'local') {
                 renderizarCanais(parseM3U(m3uLocal));
@@ -827,28 +823,28 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         });
 
-        function iniciarSessaoAutenticada(user) {
-            isAuthenticated = true;
-            authGate.classList.add("hidden");
-            authError.innerText = "";
-            userDisplay.innerText = user.displayName || user.email || "Conta Google";
+        function liberarAcessoComGoogle(user) {
+            isGoogleLoggedIn = true;
+            googleLoginGate.classList.add("hidden");
+            googleLoginError.innerText = "";
+            googleUserLabel.innerText = user.displayName || user.email || "Google";
 
-            if (!dbListenerAttached) {
-                dbListenerAttached = true;
+            if (!dbListenerStarted) {
+                dbListenerStarted = true;
                 db.ref(DB_PATH).on("value", (snap) => {
                     const val = snap.val();
                     const novaUrl = (typeof val === "string" && val.trim()) ? val.trim() : DEFAULT_IPTV_URL;
                     const mudou = novaUrl !== currentIptvUrl;
                     currentIptvUrl = novaUrl;
 
-                    if (mudou && isAuthenticated && listaSelect.value === "iptv_firebase") {
+                    if (mudou && isGoogleLoggedIn && listaSelect.value === "iptv_firebase") {
                         carregarListaRemota(currentIptvUrl);
                     }
                 });
             }
 
-            if (!playerInitialized) {
-                playerInitialized = true;
+            if (!channelsLoadedOnce) {
+                channelsLoadedOnce = true;
                 renderizarCanais(parseM3U(m3uLocal));
                 startAntiStall();
             } else if (currentUrl) {
@@ -859,9 +855,9 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             showUI();
         }
 
-        function bloquearSessao() {
-            isAuthenticated = false;
-            userDisplay.innerText = "";
+        function bloquearAcessoSemGoogle() {
+            isGoogleLoggedIn = false;
+            googleUserLabel.innerText = "";
             if (hls) {
                 hls.stopLoad();
                 hls.detachMedia();
@@ -872,22 +868,22 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             video.removeAttribute('src');
             video.load();
             setLoadingState(false);
-            authGate.classList.remove("hidden");
+            googleLoginGate.classList.remove("hidden");
         }
 
-        btnGoogleLogin.addEventListener("click", async () => {
-            authError.innerText = "";
-            btnGoogleLogin.disabled = true;
+        btnGoogleSignIn.addEventListener("click", async () => {
+            googleLoginError.innerText = "";
+            btnGoogleSignIn.disabled = true;
             try {
                 await auth.signInWithPopup(googleProvider);
             } catch (err) {
-                authError.innerText = "Não foi possível entrar com Google: " + (err.message || "tente novamente.");
+                googleLoginError.innerText = "Falha no login Google: " + (err.message || "tente novamente.");
             } finally {
-                btnGoogleLogin.disabled = false;
+                btnGoogleSignIn.disabled = false;
             }
         });
 
-        btnLogout.addEventListener("click", async () => {
+        btnGoogleSignOut.addEventListener("click", async () => {
             try {
                 await auth.signOut();
             } catch (_) {}
@@ -895,14 +891,14 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
         auth.onAuthStateChanged((user) => {
             if (user) {
-                iniciarSessaoAutenticada(user);
+                liberarAcessoComGoogle(user);
             } else {
-                bloquearSessao();
+                bloquearAcessoSemGoogle();
             }
         });
 
         window.addEventListener('keydown', (e) => {
-            if (!isAuthenticated || canaisArray.length === 0) return;
+            if (!isGoogleLoggedIn || canaisArray.length === 0) return;
 
             showUI();
 
@@ -924,3 +920,4 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
     </script>
 </body>
 </html>
+```[cite: 8]
