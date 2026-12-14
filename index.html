@@ -561,6 +561,7 @@
 
         const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
         const DB_PATH = "kbs_config/lista_iptv_url";
+        const DB_M3U_PATH = "kbs_config/lista_iptv_m3u";
 
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
@@ -568,6 +569,7 @@
         const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         let currentIptvUrl = DEFAULT_IPTV_URL;
+        let currentIptvM3uText = "";
         let isGoogleLoggedIn = false;
         let channelsLoadedOnce = false;
         let dbListenerStarted = false;
@@ -864,20 +866,21 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         }
 
-        async function fetchComTimeout(url, ms = 2500) {
+        async function fetchComTimeout(url, ms = 3200) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), ms);
             try {
-                const resp = await fetch(url, { signal: controller.signal });
+                const resp = await fetch(url, { signal: controller.signal, cache: "no-store" });
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
-                return await resp.text();
+                const buf = await resp.arrayBuffer();
+                return new TextDecoder("utf-8", { fatal: false }).decode(buf);
             } finally {
                 clearTimeout(timer);
             }
         }
 
         async function buscarTextoM3U(endpoint) {
-            const texto = await fetchComTimeout(endpoint, 2500);
+            const texto = await fetchComTimeout(endpoint, 3200);
             if (!texto || !texto.includes('#EXTM3U')) throw new Error("Sem #EXTM3U");
             const canaisRemotos = parseM3U(texto);
             if (!canaisRemotos.length) throw new Error("Sem canais");
@@ -892,6 +895,16 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             playerChannelGroup.innerText = "MODO TURBO ATIVO";
 
             const canaisKBS = parseM3U(m3uLocal);
+
+            if (typeof currentIptvM3uText === "string" && currentIptvM3uText.includes('#EXTM3U')) {
+                const canaisFirebase = parseM3U(currentIptvM3uText);
+                if (canaisFirebase.length > 0) {
+                    setListTurboLoading(false);
+                    renderizarCanais([...canaisKBS, ...canaisFirebase]);
+                    return;
+                }
+            }
+
             const urlLimpa = (url || DEFAULT_IPTV_URL).trim();
             const isHttpsPage = window.location.protocol === "https:";
             const urlCandidata = (!isHttpsPage || /^https:\/\//i.test(urlLimpa))
@@ -902,7 +915,10 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 buscarTextoM3U(urlCandidata),
                 buscarTextoM3U(`https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`),
                 buscarTextoM3U(`https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`),
-                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`)
+                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`),
+                buscarTextoM3U(`https://cors.x2u.in/${urlLimpa}`),
+                buscarTextoM3U(`https://proxy.killcors.com/?url=${encodeURIComponent(urlLimpa)}`),
+                buscarTextoM3U(`https://api.cors.lol/?url=${encodeURIComponent(urlLimpa)}`)
             ];
 
             try {
@@ -913,8 +929,8 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 setListTurboLoading(false);
                 topLoadingBar.classList.remove('active');
                 channelLoaderBox.classList.remove('active');
-                playerChannelName.innerText = "ERRO SSL/REDE NA LISTA";
-                playerChannelGroup.innerText = "CERTIFICADO BLOQUEADO OU PROXY INDISPONÍVEL";
+                playerChannelName.innerText = "SERVIDOR BLOQUEOU ACESSO EXTERNO";
+                playerChannelGroup.innerText = "SSL/CORS BLOQUEADO NO NAVEGADOR OU PROXY";
                 statusText.innerText = "ERRO";
                 statusDot.className = "dot loading";
             }
@@ -946,6 +962,14 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                     currentIptvUrl = novaUrl;
 
                     if (mudou && isGoogleLoggedIn && listaSelect.value === "iptv_firebase") {
+                        carregarListaRemota(currentIptvUrl);
+                    }
+                });
+
+                db.ref(DB_M3U_PATH).on("value", (snap) => {
+                    const val = snap.val();
+                    currentIptvM3uText = typeof val === "string" ? val : "";
+                    if (isGoogleLoggedIn && listaSelect.value === "iptv_firebase" && currentIptvM3uText.includes('#EXTM3U')) {
                         carregarListaRemota(currentIptvUrl);
                     }
                 });
@@ -1029,6 +1053,3 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
     </script>
 </body>
 </html>
-```[cite: 7]
-
-Enquanto o servidor da lista `aleatorio.uk` tiver certificado HTTPS inválido (`net::ERR_CERT...`) ou bloquear requisições diretas/via proxy de sites `https://`, a única forma de a lista IPTV abrir sem bloqueio no GitHub Pages é apontar o caminho `kbs_config/lista_iptv_url` no Firebase para uma URL `.m3u` / `.m3u8` que tenha certificado SSL válido e permita acesso externo (`CORS`)[cite: 7].
