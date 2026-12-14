@@ -864,16 +864,44 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         }
 
-        async function fetchComTimeout(url, ms = 2500) {
+        function fetchViaXhr(endpoint, ms = 3000) {
+            return new Promise((resolve, reject) => {
+                try {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open("GET", endpoint, true);
+                    xhr.timeout = ms;
+                    xhr.onload = () => {
+                        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+                            resolve(xhr.responseText);
+                        } else {
+                            reject(new Error("XHR status " + xhr.status));
+                        }
+                    };
+                    xhr.onerror = () => reject(new Error("XHR error"));
+                    xhr.ontimeout = () => reject(new Error("XHR timeout"));
+                    xhr.send();
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        }
+
+        async function fetchComTimeout(url, ms = 3000) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), ms);
-            return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+            try {
+                const resp = await fetch(url, { signal: controller.signal });
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                return await resp.text();
+            } catch (err) {
+                return await fetchViaXhr(url, ms);
+            } finally {
+                clearTimeout(timer);
+            }
         }
 
         async function buscarTextoM3U(endpoint) {
-            const resp = await fetchComTimeout(endpoint, 2500);
-            if (!resp.ok) throw new Error("HTTP " + resp.status);
-            const texto = await resp.text();
+            const texto = await fetchComTimeout(endpoint, 3000);
             if (!texto || !texto.includes('#EXTM3U')) throw new Error("Sem #EXTM3U");
             const canaisRemotos = parseM3U(texto);
             if (!canaisRemotos.length) throw new Error("Sem canais");
@@ -889,16 +917,15 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
             const canaisKBS = parseM3U(m3uLocal);
             const urlLimpa = (url || DEFAULT_IPTV_URL).trim();
-            const isHttpsPage = window.location.protocol === "https:";
-            const urlCandidata = (!isHttpsPage || /^https:\/\//i.test(urlLimpa))
-                ? urlLimpa
-                : urlLimpa.replace(/^http:\/\//i, "https://");
+            const urlHttp = urlLimpa.replace(/^https:\/\//i, "http://");
+            const urlHttps = urlLimpa.replace(/^http:\/\//i, "https://");
 
             const promessas = [
-                buscarTextoM3U(urlCandidata),
-                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`),
+                buscarTextoM3U(urlHttps),
+                buscarTextoM3U(urlHttp),
+                buscarTextoM3U(`https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`),
                 buscarTextoM3U(`https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`),
-                buscarTextoM3U(`https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`)
+                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`)
             ];
 
             try {
@@ -909,8 +936,8 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 setListTurboLoading(false);
                 topLoadingBar.classList.remove('active');
                 channelLoaderBox.classList.remove('active');
-                playerChannelName.innerText = "ERRO AO CARREGAR CONTA";
-                playerChannelGroup.innerText = "BLOQUEIO HTTPS/CORS OU SERVIDOR INDISPONÍVEL";
+                playerChannelName.innerText = "ERRO SSL/REDE NA LISTA";
+                playerChannelGroup.innerText = "CERTIFICADO BLOQUEADO OU LISTA SEM ACESSO HTTPS";
                 statusText.innerText = "ERRO";
                 statusDot.className = "dot loading";
             }
