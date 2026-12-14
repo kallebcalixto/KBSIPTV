@@ -139,7 +139,7 @@
             width: 35%;
             background: var(--netflix-red);
             box-shadow: 0 0 10px var(--netflix-red);
-            animation: loadingSlide 1.1s infinite ease-in-out;
+            animation: loadingSlide 0.7s infinite ease-in-out;
         }
 
         @keyframes loadingSlide {
@@ -178,6 +178,54 @@
             display: flex;
             align-items: center;
             gap: 8px;
+        }
+
+        /* BARRA TURBO AO LADO DO SELETOR DE LISTA */
+        .list-turbo-box {
+            display: none;
+            align-items: center;
+            gap: 7px;
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            padding: 4px 9px;
+            border-radius: 8px;
+        }
+
+        .list-turbo-box.active {
+            display: flex;
+        }
+
+        .list-turbo-text {
+            font-size: 0.65rem;
+            font-weight: 800;
+            color: #fbbf24;
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+        }
+
+        .list-turbo-track {
+            width: 56px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .list-turbo-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 45%;
+            background: linear-gradient(90deg, #f59e0b, #e50914);
+            border-radius: 999px;
+            animation: turboBarMove 0.55s infinite linear;
+        }
+
+        @keyframes turboBarMove {
+            0% { transform: translateX(-110%); }
+            100% { transform: translateX(240%); }
         }
 
         .source-select, .btn-google-signout {
@@ -316,7 +364,7 @@
             border: 2px solid rgba(255, 255, 255, 0.25);
             border-top-color: var(--netflix-red);
             border-radius: 50%;
-            animation: spin 0.75s linear infinite;
+            animation: spin 0.6s linear infinite;
         }
 
         @keyframes spin {
@@ -434,6 +482,9 @@
             .google-user-label {
                 display: none;
             }
+            .list-turbo-track {
+                width: 38px;
+            }
         }
     </style>
 </head>
@@ -463,6 +514,12 @@
                 <option value="local">Lista KBS TV</option>
                 <option value="iptv_firebase">Lista IPTV</option>
             </select>
+            <div id="list-turbo-loader" class="list-turbo-box" aria-live="polite">
+                <span class="list-turbo-text">⚡ TURBO</span>
+                <div class="list-turbo-track">
+                    <div class="list-turbo-fill"></div>
+                </div>
+            </div>
             <button id="btn-google-signout" type="button" class="btn-google-signout" title="Sair">Sair</button>
             <div class="live-pill">
                 <div id="status-dot" class="dot"></div>
@@ -529,6 +586,7 @@
         const playerChannelName = document.getElementById('player-channel-name');
         const playerChannelGroup = document.getElementById('player-channel-group');
         const listaSelect = document.getElementById('lista-select');
+        const listTurboLoader = document.getElementById('list-turbo-loader');
         const topLoadingBar = document.getElementById('top-loading-bar');
         const channelLoaderBox = document.getElementById('channel-loader-box');
         const channelLoaderMsg = document.getElementById('channel-loader-msg');
@@ -541,6 +599,15 @@
         let uiTimeout = null;
         let canaisArray = [];
         let cardsElements = [];
+
+        function setListTurboLoading(active) {
+            if (!listTurboLoader) return;
+            if (active) {
+                listTurboLoader.classList.add('active');
+            } else {
+                listTurboLoader.classList.remove('active');
+            }
+        }
 
         function setLoadingState(isLoading, msg = "Carregando canal...") {
             if (isLoading) {
@@ -797,62 +864,63 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         }
 
-        async function fetchComTimeout(url, ms = 6000) {
+        async function fetchComTimeout(url, ms = 2500) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), ms);
             return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
         }
 
+        async function buscarTextoM3U(endpoint) {
+            const resp = await fetchComTimeout(endpoint, 2500);
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            const texto = await resp.text();
+            if (!texto || !texto.includes('#EXTM3U')) throw new Error("Sem #EXTM3U");
+            const canaisRemotos = parseM3U(texto);
+            if (!canaisRemotos.length) throw new Error("Sem canais");
+            return canaisRemotos;
+        }
+
         async function carregarListaRemota(url) {
             if (!isGoogleLoggedIn) return;
-            setLoadingState(true, "Carregando KBS TV + IPTV...");
+            setLoadingState(true, "Modo turbo: carregando KBS TV + IPTV...");
+            setListTurboLoading(true);
             playerChannelName.innerText = "CARREGANDO LISTA...";
-            playerChannelGroup.innerText = "CONECTANDO AO SERVIDOR";
+            playerChannelGroup.innerText = "MODO TURBO ATIVO";
 
             const canaisKBS = parseM3U(m3uLocal);
             const urlLimpa = (url || DEFAULT_IPTV_URL).trim();
             const isHttpsPage = window.location.protocol === "https:";
-            const urlHttps = urlLimpa.replace(/^http:\/\//i, "https://");
+            const urlCandidata = (!isHttpsPage || /^https:\/\//i.test(urlLimpa))
+                ? urlLimpa
+                : urlLimpa.replace(/^http:\/\//i, "https://");
 
-            const tentativas = [];
-            if (!isHttpsPage || /^https:\/\//i.test(urlLimpa)) {
-                tentativas.push(urlLimpa);
-            } else {
-                tentativas.push(urlHttps);
+            const promessas = [
+                buscarTextoM3U(urlCandidata),
+                buscarTextoM3U(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`),
+                buscarTextoM3U(`https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`),
+                buscarTextoM3U(`https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`)
+            ];
+
+            try {
+                const canaisRemotos = await Promise.any(promessas);
+                setListTurboLoading(false);
+                renderizarCanais([...canaisKBS, ...canaisRemotos]);
+            } catch (_) {
+                setListTurboLoading(false);
+                topLoadingBar.classList.remove('active');
+                channelLoaderBox.classList.remove('active');
+                playerChannelName.innerText = "ERRO AO CARREGAR CONTA";
+                playerChannelGroup.innerText = "BLOQUEIO HTTPS/CORS OU SERVIDOR INDISPONÍVEL";
+                statusText.innerText = "ERRO";
+                statusDot.className = "dot loading";
             }
-            tentativas.push(
-                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`,
-                `https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`,
-                `https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`
-            );
-
-            for (const endpoint of tentativas) {
-                try {
-                    const resp = await fetchComTimeout(endpoint, 6000);
-                    if (!resp.ok) continue;
-                    const texto = await resp.text();
-                    if (texto && texto.includes('#EXTM3U')) {
-                        const canaisRemotos = parseM3U(texto);
-                        if (canaisRemotos.length > 0) {
-                            renderizarCanais([...canaisKBS, ...canaisRemotos]);
-                            return;
-                        }
-                    }
-                } catch (_) {}
-            }
-
-            topLoadingBar.classList.remove('active');
-            channelLoaderBox.classList.remove('active');
-            playerChannelName.innerText = "ERRO AO CARREGAR CONTA";
-            playerChannelGroup.innerText = "BLOQUEIO HTTPS/CORS NO SERVIDOR OU PROXY";
-            statusText.innerText = "ERRO";
-            statusDot.className = "dot loading";
         }
 
         listaSelect.addEventListener('change', (e) => {
             if (!isGoogleLoggedIn) return;
             const val = e.target.value;
             if (val === 'local') {
+                setListTurboLoading(false);
                 renderizarCanais(parseM3U(m3uLocal));
             } else {
                 carregarListaRemota(currentIptvUrl);
@@ -894,6 +962,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         function bloquearAcessoSemGoogle() {
             isGoogleLoggedIn = false;
             googleUserLabel.innerText = "";
+            setListTurboLoading(false);
             if (hls) {
                 hls.stopLoad();
                 hls.detachMedia();
