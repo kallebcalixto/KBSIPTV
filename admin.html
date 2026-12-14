@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin IPTV - KBS TV PRO</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #101014;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+        }
+        .card {
+            width: 100%;
+            max-width: 680px;
+            background: #1a1a20;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+        }
+        .title {
+            font-size: 1.3rem;
+            font-weight: 900;
+            margin-bottom: 6px;
+        }
+        .title span { color: #e50914; }
+        .sub {
+            font-size: 0.82rem;
+            color: #9aa1b2;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+        label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #cfd5e3;
+            margin-bottom: 8px;
+        }
+        input[type="text"] {
+            width: 100%;
+            background: #111116;
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            padding: 13px 14px;
+            font-size: 0.88rem;
+            outline: none;
+            margin-bottom: 14px;
+        }
+        input[type="text"]:focus {
+            border-color: #e50914;
+        }
+        textarea {
+            width: 100%;
+            min-height: 110px;
+            background: #111116;
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.84rem;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            resize: vertical;
+            margin-bottom: 12px;
+        }
+        textarea:focus {
+            border-color: #e50914;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        button {
+            border: none;
+            border-radius: 10px;
+            padding: 12px 18px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.84rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+        button:active { transform: scale(0.98); }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-save {
+            background: #e50914;
+            color: #fff;
+            flex: 1;
+        }
+        .btn-secondary {
+            background: #292933;
+            color: #fff;
+        }
+        .btn-turbo {
+            background: #f59e0b;
+            color: #101014;
+        }
+        .btn-copy {
+            background: #16a34a;
+            color: #fff;
+            padding: 8px 12px;
+            font-size: 0.76rem;
+            white-space: nowrap;
+        }
+        .status-box {
+            margin-top: 18px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: #d6dbe6;
+        }
+        .ok { color: #4ade80; font-weight: 700; }
+        .err { color: #f87171; font-weight: 700; }
+        .warn { color: #facc15; font-weight: 700; }
+        .current-url {
+            margin-top: 10px;
+            font-size: 0.75rem;
+            color: #8b92a5;
+            word-break: break-all;
+        }
+
+        /* BARRA DE PROJEÇÃO DO TESTE */
+        .progress-wrap {
+            margin-top: 14px;
+            display: none;
+        }
+        .progress-wrap.visible {
+            display: block;
+        }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #cfd5e3;
+            margin-bottom: 6px;
+        }
+        .progress-track {
+            width: 100%;
+            height: 10px;
+            background: #111116;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f59e0b, #22c55e);
+            border-radius: 999px;
+            transition: width 0.18s ease;
+        }
+
+        .test-results {
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ok-item {
+            background: rgba(22, 163, 74, 0.16);
+            border: 1px solid #22c55e;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .ok-text {
+            flex: 1;
+            min-width: 220px;
+        }
+        .ok-url {
+            font-size: 0.8rem;
+            color: #ecfdf5;
+            word-break: break-all;
+            font-weight: 600;
+        }
+        .ok-meta {
+            font-size: 0.72rem;
+            color: #86efac;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+    <!-- PAINEL PRINCIPAL (COMO ANTES) -->
+    <div class="card">
+        <div class="title">ADMIN <span>KBS TV</span> • LISTA IPTV</div>
+        <div class="sub">Cole o novo link da lista IPTV e salve. O player atualiza automaticamente pelo Firebase.</div>
+
+        <label for="iptv-url-input">Link da Lista IPTV (.m3u / .m3u8 / get.php)</label>
+        <input id="iptv-url-input" type="text" placeholder="http://servidor/get.php?username=...&password=...&type=m3u_plus&output=m3u8">
+
+        <div class="actions">
+            <button id="btn-salvar" class="btn-save">Salvar Link no Firebase</button>
+            <button id="btn-testar" class="btn-secondary">Testar Link</button>
+            <button id="btn-padrao" class="btn-secondary">Restaurar Padrão</button>
+        </div>
+
+        <div id="status-box" class="status-box">
+            <div>Status: <span id="status-msg">Conectando ao Firebase...</span></div>
+            <div id="current-url-info" class="current-url">Link ativo: carregando...</div>
+        </div>
+    </div>
+
+    <!-- TESTADOR ABAIXO PARA COPIAR A QUE FUNCIONA E TROCAR EM CIMA -->
+    <div class="card">
+        <label for="batch-urls">Testador de Listas (1 link por linha)</label>
+        <textarea id="batch-urls" placeholder="Cole várias listas aqui (uma por linha)..."></textarea>
+        <div class="actions">
+            <button id="btn-testar-lote" class="btn-turbo">⚡ Testar Modo Turbo</button>
+            <button id="btn-limpar-lote" class="btn-secondary">Limpar</button>
+        </div>
+
+        <div id="progress-wrap" class="progress-wrap">
+            <div class="progress-header">
+                <span id="progress-label">Progresso do teste: 0 / 0</span>
+                <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+                <div id="progress-fill" class="progress-fill"></div>
+            </div>
+        </div>
+
+        <div id="batch-status" class="current-url" style="margin-top:10px;">Apenas as listas que funcionarem aparecem em verde abaixo para você copiar.</div>
+        <div id="batch-results" class="test-results"></div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCUfagnjKRDWlEAuzo__Jgv38r5PRNgdQU",
+            authDomain: "kbsiptv.firebaseapp.com",
+            databaseURL: "https://kbsiptv-default-rtdb.firebaseio.com",
+            projectId: "kbsiptv",
+            storageBucket: "kbsiptv.firebasestorage.app",
+            messagingSenderId: "628016320281",
+            appId: "1:628016320281:web:5a27151e1459483b17bf88",
+            measurementId: "G-Z7H3LMKPQX"
+        };
+
+        const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
+        const DB_PATH = "kbs_config/lista_iptv_url";
+
+        const STORAGE_RAW_URLS = "kbs_admin_ultimo_lote_urls_v1";
+        const STORAGE_OK_LIST = "kbs_admin_ultimo_teste_ok_v1";
+        const STORAGE_STATUS_HTML = "kbs_admin_ultimo_teste_status_v1";
+        const STORAGE_PROGRESS = "kbs_admin_ultimo_teste_progresso_v1";
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const urlInput = document.getElementById("iptv-url-input");
+        const btnSalvar = document.getElementById("btn-salvar");
+        const btnTestar = document.getElementById("btn-testar");
+        const btnPadrao = document.getElementById("btn-padrao");
+        const statusMsg = document.getElementById("status-msg");
+        const currentUrlInfo = document.getElementById("current-url-info");
+
+        const batchTextarea = document.getElementById("batch-urls");
+        const btnTestarLote = document.getElementById("btn-testar-lote");
+        const btnLimparLote = document.getElementById("btn-limpar-lote");
+        const batchStatus = document.getElementById("batch-status");
+        const batchResults = document.getElementById("batch-results");
+
+        const progressWrap = document.getElementById("progress-wrap");
+        const progressLabel = document.getElementById("progress-label");
+        const progressPct = document.getElementById("progress-pct");
+        const progressFill = document.getElementById("progress-fill");
+
+        function atualizarBarraProgresso(concluidos, total, textoExtra = "") {
+            if (!total || total <= 0) {
+                progressWrap.classList.remove("visible");
+                progressFill.style.width = "0%";
+                progressLabel.innerText = "Progresso do teste: 0 / 0";
+                progressPct.innerText = "0%";
+                return;
+            }
+            const pct = Math.min(100, Math.round((concluidos / total) * 100));
+            progressWrap.classList.add("visible");
+            progressFill.style.width = pct + "%";
+            progressLabel.innerText = textoExtra || `Testadas: ${concluidos} de ${total}`;
+            progressPct.innerText = pct + "%";
+        }
+
+        function setStatus(text, type = "") {
+            statusMsg.className = type;
+            statusMsg.innerText = text;
+        }
+
+        function atualizarInfoAtual(url) {
+            currentUrlInfo.innerText = "Link ativo no Firebase: " + (url || DEFAULT_IPTV_URL);
+        }
+
+        function criarCardVerde(url, res) {
+            const row = document.createElement("div");
+            row.className = "ok-item";
+            row.innerHTML = `
+                <div class="ok-text">
+                    <div class="ok-url">${url}</div>
+                    <div class="ok-meta">Funcionando (${res.modo} • ${res.canais} canais)</div>
+                </div>
+                <button type="button" class="btn-copy">Copiar para Cima</button>
+            `;
+            row.querySelector("button").addEventListener("click", async () => {
+                urlInput.value = url;
+                try {
+                    await navigator.clipboard.writeText(url);
+                } catch (_) {}
+                setStatus("Link copiado para o campo de cima! Clique em 'Salvar Link no Firebase'.", "ok");
+            });
+            batchResults.appendChild(row);
+        }
+
+        function salvarUltimoTesteNoNavegador(rawText, okItems, statusHtml, progressData) {
+            try {
+                localStorage.setItem(STORAGE_RAW_URLS, rawText);
+                localStorage.setItem(STORAGE_OK_LIST, JSON.stringify(okItems));
+                localStorage.setItem(STORAGE_STATUS_HTML, statusHtml);
+                localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(progressData || null));
+            } catch (_) {}
+        }
+
+        function restaurarUltimoTesteSalvo() {
+            try {
+                const rawSaved = localStorage.getItem(STORAGE_RAW_URLS);
+                const okSavedJson = localStorage.getItem(STORAGE_OK_LIST);
+                const statusSaved = localStorage.getItem(STORAGE_STATUS_HTML);
+                const progressSavedJson = localStorage.getItem(STORAGE_PROGRESS);
+
+                if (rawSaved !== null) {
+                    batchTextarea.value = rawSaved;
+                }
+                if (statusSaved) {
+                    batchStatus.innerHTML = statusSaved;
+                }
+                if (progressSavedJson) {
+                    const p = JSON.parse(progressSavedJson);
+                    if (p && p.total > 0) {
+                        atualizarBarraProgresso(p.concluidos, p.total, p.label);
+                    }
+                }
+                if (okSavedJson) {
+                    const okItems = JSON.parse(okSavedJson);
+                    if (Array.isArray(okItems) && okItems.length) {
+                        batchResults.innerHTML = "";
+                        okItems.forEach(item => criarCardVerde(item.url, item.res));
+                    }
+                }
+            } catch (_) {}
+        }
+
+        batchTextarea.addEventListener("input", () => {
+            try {
+                localStorage.setItem(STORAGE_RAW_URLS, batchTextarea.value);
+            } catch (_) {}
+        });
+
+        db.ref(DB_PATH).on("value", (snap) => {
+            const val = snap.val();
+            const ativa = (typeof val === "string" && val.trim()) ? val.trim() : DEFAULT_IPTV_URL;
+            if (!urlInput.value) {
+                urlInput.value = ativa;
+            }
+            atualizarInfoAtual(ativa);
+            setStatus("Pronto", "ok");
+        }, (err) => {
+            setStatus("Erro ao ler Firebase: " + err.message, "err");
+        });
+
+        btnSalvar.addEventListener("click", async () => {
+            const novoLink = urlInput.value.trim();
+            if (!novoLink) {
+                setStatus("Digite um link válido antes de salvar.", "err");
+                return;
+            }
+            setStatus("Salvando no Firebase...");
+            try {
+                await db.ref(DB_PATH).set(novoLink);
+                atualizarInfoAtual(novoLink);
+                setStatus("Link salvo com sucesso! O player já pode usar a nova lista.", "ok");
+            } catch (err) {
+                setStatus("Falha ao salvar: " + err.message, "err");
+            }
+        });
+
+        btnPadrao.addEventListener("click", async () => {
+            urlInput.value = DEFAULT_IPTV_URL;
+            setStatus("Restaurando link padrão...");
+            try {
+                await db.ref(DB_PATH).set(DEFAULT_IPTV_URL);
+                atualizarInfoAtual(DEFAULT_IPTV_URL);
+                setStatus("Link padrão restaurado no Firebase.", "ok");
+            } catch (err) {
+                setStatus("Erro ao restaurar: " + err.message, "err");
+            }
+        });
+
+        function fetchComTimeout(url, timeoutMs = 1800) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+        }
+
+        async function lerInicioOuTexto(resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            const txt = await resp.text();
+            if (!txt.includes("#EXTM3U")) throw new Error("Sem #EXTM3U");
+            const canais = (txt.match(/#EXTINF:/g) || []).length;
+            return { ok: true, canais };
+        }
+
+        async function checarListaTurbo(url) {
+            const directPromise = fetchComTimeout(url, 1800)
+                .then(lerInicioOuTexto)
+                .then(r => ({ ok: true, canais: r.canais, modo: "Direto" }));
+
+            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+            const proxyPromise = fetchComTimeout(proxyUrl, 2200)
+                .then(lerInicioOuTexto)
+                .then(r => ({ ok: true, canais: r.canais, modo: "Proxy" }));
+
+            try {
+                return await Promise.any([directPromise, proxyPromise]);
+            } catch (_) {
+                return { ok: false, canais: 0, modo: "" };
+            }
+        }
+
+        btnTestar.addEventListener("click", async () => {
+            const linkTeste = urlInput.value.trim() || DEFAULT_IPTV_URL;
+            setStatus("Testando acesso ao link...");
+            const res = await checarListaTurbo(linkTeste);
+            if (res.ok) {
+                setStatus(`Link funcionando (${res.modo} • ${res.canais} canais encontrados).`, "ok");
+            } else {
+                setStatus("Teste bloqueado/falhou no navegador. Você ainda pode salvar e testar no player.", "err");
+            }
+        });
+
+        btnTestarLote.addEventListener("click", async () => {
+            const rawText = batchTextarea.value;
+            const urls = [...new Set(
+                rawText
+                    .split(/\r?\n/)
+                    .map(u => u.trim())
+                    .filter(Boolean)
+            )];
+
+            if (!urls.length) {
+                batchStatus.innerHTML = `<span class="err">Cole ao menos um link para testar.</span>`;
+                return;
+            }
+
+            btnTestarLote.disabled = true;
+            batchResults.innerHTML = "";
+            batchStatus.innerHTML = `<span class="warn">⚡ Modo turbo: testando ${urls.length} lista(s) em paralelo...</span>`;
+            atualizarBarraProgresso(0, urls.length, `Testando: 0 de ${urls.length}`);
+
+            const okItems = [];
+            const concorrencia = 8;
+            let cursor = 0;
+            let concluidos = 0;
+
+            async function worker() {
+                while (cursor < urls.length) {
+                    const idx = cursor++;
+                    const url = urls[idx];
+                    const res = await checarListaTurbo(url);
+                    concluidos++;
+                    atualizarBarraProgresso(concluidos, urls.length, `Testando: ${concluidos} de ${urls.length}`);
+
+                    if (res.ok) {
+                        okItems.push({ url, res });
+                        criarCardVerde(url, res);
+                    }
+                }
+            }
+
+            const workers = Array.from({ length: Math.min(concorrencia, urls.length) }, worker);
+            await Promise.all(workers);
+
+            const labelFinal = `Concluído: ${urls.length} de ${urls.length} testadas`;
+            atualizarBarraProgresso(urls.length, urls.length, labelFinal);
+
+            btnTestarLote.disabled = false;
+            const finalStatusHtml = okItems.length > 0
+                ? `<span class="ok">⚡ Último teste salvo! ${okItems.length} lista(s) funcionando em verde. Clique em "Copiar para Cima".</span>`
+                : `<span class="err">Último teste salvo: nenhuma lista respondeu como válida neste teste rápido.</span>`;
+
+            batchStatus.innerHTML = finalStatusHtml;
+            salvarUltimoTesteNoNavegador(rawText, okItems, finalStatusHtml, {
+                concluidos: urls.length,
+                total: urls.length,
+                label: labelFinal
+            });
+        });
+
+        btnLimparLote.addEventListener("click", () => {
+            const defaultMsg = "Apenas as listas que funcionarem aparecem em verde abaixo para você copiar.";
+            batchTextarea.value = "";
+            batchResults.innerHTML = "";
+            batchStatus.innerText = defaultMsg;
+            atualizarBarraProgresso(0, 0);
+            salvarUltimoTesteNoNavegador("", [], defaultMsg, null);
+        });
+
+        restaurarUltimoTesteSalvo();
+    </script>
+</body>
+</html>
