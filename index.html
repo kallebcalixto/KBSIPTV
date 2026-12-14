@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     
     <style>
@@ -38,6 +39,86 @@
         ::-webkit-scrollbar { height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
         ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        /* ================= TELA DE LOGIN GOOGLE ================= */
+        #auth-gate {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(229, 9, 20, 0.16), rgba(16, 16, 20, 0.98) 65%);
+            backdrop-filter: blur(12px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #auth-gate.hidden {
+            display: none;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 420px;
+            background: #18181f;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 32px 26px;
+            text-align: center;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .auth-brand {
+            font-size: 1.5rem;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        .auth-brand span {
+            color: var(--netflix-red);
+        }
+
+        .auth-desc {
+            font-size: 0.85rem;
+            color: #a3aab8;
+            line-height: 1.5;
+            margin-bottom: 24px;
+        }
+
+        .btn-google {
+            width: 100%;
+            background: #ffffff;
+            color: #111116;
+            border: none;
+            border-radius: 10px;
+            padding: 13px 18px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+
+        .btn-google:hover {
+            opacity: 0.95;
+        }
+
+        .btn-google:active {
+            transform: scale(0.98);
+        }
+
+        .auth-error {
+            margin-top: 14px;
+            font-size: 0.78rem;
+            color: #f87171;
+            min-height: 18px;
+            line-height: 1.4;
+        }
 
         /* ================= BARRA DE CARREGAMENTO ================= */
         .top-loading-bar {
@@ -103,7 +184,7 @@
             gap: 8px;
         }
 
-        .source-select {
+        .source-select, .btn-logout {
             background: rgba(31, 31, 36, 0.9);
             color: #fff;
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -114,10 +195,21 @@
             font-weight: 600;
             cursor: pointer;
             outline: none;
+            white-space: nowrap;
         }
 
-        .source-select:hover {
+        .source-select:hover, .btn-logout:hover {
             border-color: var(--netflix-red);
+        }
+
+        .user-tag {
+            font-size: 0.7rem;
+            color: #cbd5e1;
+            font-weight: 600;
+            max-width: 150px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .live-pill {
@@ -343,10 +435,25 @@
                 flex: 0 0 115px;
                 height: 75px;
             }
+            .user-tag {
+                display: none;
+            }
         }
     </style>
 </head>
 <body>
+
+    <div id="auth-gate">
+        <div class="auth-card">
+            <div class="auth-brand">📺 KBS TV <span>PRO</span></div>
+            <div class="auth-desc">Entre com a sua conta Google para acessar os canais ao vivo e a grade completa.</div>
+            <button id="btn-google-login" type="button" class="btn-google">
+                <span>G</span>
+                <span>Entrar com Google</span>
+            </button>
+            <div id="auth-error" class="auth-error"></div>
+        </div>
+    </div>
 
     <div id="top-loading-bar" class="top-loading-bar">
         <div class="top-loading-progress"></div>
@@ -355,10 +462,12 @@
     <header>
         <div class="brand-logo">📺 KBS TV <span>PRO</span></div>
         <div class="header-controls">
+            <span id="user-display" class="user-tag"></span>
             <select id="lista-select" class="source-select" title="Escolher Lista">
                 <option value="local">Lista KBS TV</option>
                 <option value="iptv_firebase">Lista IPTV</option>
             </select>
+            <button id="btn-logout" type="button" class="btn-logout" title="Sair da conta Google">Sair</button>
             <div class="live-pill">
                 <div id="status-dot" class="dot"></div>
                 <span id="status-text">AO VIVO</span>
@@ -401,9 +510,20 @@
         const DB_PATH = "kbs_config/lista_iptv_url";
 
         firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
         const db = firebase.database();
+        const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         let currentIptvUrl = DEFAULT_IPTV_URL;
+        let isAuthenticated = false;
+        let playerInitialized = false;
+        let dbListenerAttached = false;
+
+        const authGate = document.getElementById("auth-gate");
+        const btnGoogleLogin = document.getElementById("btn-google-login");
+        const btnLogout = document.getElementById("btn-logout");
+        const authError = document.getElementById("auth-error");
+        const userDisplay = document.getElementById("user-display");
 
         const video = document.getElementById('video');
         const roletaContainer = document.getElementById('roleta-container');
@@ -416,17 +536,6 @@
         const topLoadingBar = document.getElementById('top-loading-bar');
         const channelLoaderBox = document.getElementById('channel-loader-box');
         const channelLoaderMsg = document.getElementById('channel-loader-msg');
-
-        db.ref(DB_PATH).on("value", (snap) => {
-            const val = snap.val();
-            const novaUrl = (typeof val === "string" && val.trim()) ? val.trim() : DEFAULT_IPTV_URL;
-            const mudou = novaUrl !== currentIptvUrl;
-            currentIptvUrl = novaUrl;
-
-            if (mudou && listaSelect.value === "iptv_firebase") {
-                carregarListaRemota(currentIptvUrl);
-            }
-        });
 
         let hls = null;
         let currentUrl = "";
@@ -453,6 +562,7 @@
         }
 
         function showUI() {
+            if (!isAuthenticated) return;
             document.body.classList.remove('hide-ui');
             clearTimeout(uiTimeout);
             uiTimeout = setTimeout(() => {
@@ -465,6 +575,7 @@
         window.addEventListener('keydown', showUI);
 
         function ativarTelaCheiaInicial() {
+            if (!isAuthenticated) return;
             video.muted = false;
             video.play().catch(() => {});
             const elem = document.documentElement;
@@ -490,6 +601,7 @@
 
         function startAntiStall() {
             setInterval(() => {
+                if (!isAuthenticated) return;
                 if (currentUrl && !video.paused && canaisArray.length > 0) {
                     if (video.currentTime === lastTime) {
                         stallCount++;
@@ -512,6 +624,10 @@
         }
 
         function tocar(canalObj, elemento, index) {
+            if (!isAuthenticated) {
+                authGate.classList.remove("hidden");
+                return;
+            }
             if (!canalObj) return;
             document.querySelectorAll('.roleta-card').forEach(el => el.classList.remove('active'));
             if(elemento) {
@@ -623,6 +739,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         function renderizarCanais(listaCanais) {
+            if (!isAuthenticated) return;
             const limite = 300;
             const exibidos = listaCanais.slice(0, limite);
             canaisArray = exibidos;
@@ -669,6 +786,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         async function carregarListaRemota(url) {
+            if (!isAuthenticated) return;
             setLoadingState(true, "Carregando KBS TV + IPTV...");
             playerChannelName.innerText = "CARREGANDO LISTA...";
             playerChannelGroup.innerText = "CONECTANDO AO SERVIDOR";
@@ -700,6 +818,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         listaSelect.addEventListener('change', (e) => {
+            if (!isAuthenticated) return;
             const val = e.target.value;
             if (val === 'local') {
                 renderizarCanais(parseM3U(m3uLocal));
@@ -708,15 +827,82 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             }
         });
 
-        renderizarCanais(parseM3U(m3uLocal));
+        function iniciarSessaoAutenticada(user) {
+            isAuthenticated = true;
+            authGate.classList.add("hidden");
+            authError.innerText = "";
+            userDisplay.innerText = user.displayName || user.email || "Conta Google";
 
-        window.addEventListener('load', () => {
+            if (!dbListenerAttached) {
+                dbListenerAttached = true;
+                db.ref(DB_PATH).on("value", (snap) => {
+                    const val = snap.val();
+                    const novaUrl = (typeof val === "string" && val.trim()) ? val.trim() : DEFAULT_IPTV_URL;
+                    const mudou = novaUrl !== currentIptvUrl;
+                    currentIptvUrl = novaUrl;
+
+                    if (mudou && isAuthenticated && listaSelect.value === "iptv_firebase") {
+                        carregarListaRemota(currentIptvUrl);
+                    }
+                });
+            }
+
+            if (!playerInitialized) {
+                playerInitialized = true;
+                renderizarCanais(parseM3U(m3uLocal));
+                startAntiStall();
+            } else if (currentUrl) {
+                video.play().catch(() => {});
+            }
+
             roletaContainer.focus();
             showUI();
+        }
+
+        function bloquearSessao() {
+            isAuthenticated = false;
+            userDisplay.innerText = "";
+            if (hls) {
+                hls.stopLoad();
+                hls.detachMedia();
+                hls.destroy();
+                hls = null;
+            }
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            setLoadingState(false);
+            authGate.classList.remove("hidden");
+        }
+
+        btnGoogleLogin.addEventListener("click", async () => {
+            authError.innerText = "";
+            btnGoogleLogin.disabled = true;
+            try {
+                await auth.signInWithPopup(googleProvider);
+            } catch (err) {
+                authError.innerText = "Não foi possível entrar com Google: " + (err.message || "tente novamente.");
+            } finally {
+                btnGoogleLogin.disabled = false;
+            }
+        });
+
+        btnLogout.addEventListener("click", async () => {
+            try {
+                await auth.signOut();
+            } catch (_) {}
+        });
+
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                iniciarSessaoAutenticada(user);
+            } else {
+                bloquearSessao();
+            }
         });
 
         window.addEventListener('keydown', (e) => {
-            if (canaisArray.length === 0) return;
+            if (!isAuthenticated || canaisArray.length === 0) return;
 
             showUI();
 
@@ -735,8 +921,6 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 tocar(canaisArray[currentIndex], cardsElements[currentIndex], currentIndex);
             }
         });
-
-        startAntiStall();
     </script>
 </body>
 </html>
