@@ -619,6 +619,14 @@
             }, 1000);
         }
 
+        function resolverUrlStreamParaHospedagem(url) {
+            if (!url) return "";
+            if (window.location.protocol === "https:" && /^http:\/\//i.test(url)) {
+                return url.replace(/^http:\/\//i, "https://");
+            }
+            return url;
+        }
+
         function tocar(canalObj, elemento, index) {
             if (!isGoogleLoggedIn) {
                 googleLoginGate.classList.remove("hidden");
@@ -632,7 +640,8 @@
                 if (index !== undefined) currentIndex = index;
             }
 
-            currentUrl = canalObj.url;
+            const streamUrl = resolverUrlStreamParaHospedagem(canalObj.url);
+            currentUrl = streamUrl;
             playerChannelName.innerText = canalObj.nome.toUpperCase();
             playerChannelGroup.innerText = canalObj.grupo;
             setLoadingState(true, `Carregando ${canalObj.nome}...`);
@@ -646,7 +655,7 @@
             video.removeAttribute('src');
             video.load();
 
-            const isTsDirect = canalObj.url.endsWith('.ts') || canalObj.url.endsWith('.mp4');
+            const isTsDirect = streamUrl.endsWith('.ts') || streamUrl.endsWith('.mp4');
 
             if (!isTsDirect && Hls.isSupported()) {
                 hls = new Hls({
@@ -660,7 +669,7 @@
                     levelLoadingMaxRetry: 3
                 });
 
-                hls.loadSource(canalObj.url);
+                hls.loadSource(streamUrl);
                 hls.attachMedia(video);
 
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -676,21 +685,28 @@
                     if (data.fatal) {
                         switch (data.type) {
                             case Hls.ErrorTypes.NETWORK_ERROR:
-                                hls.startLoad();
+                                if (streamUrl !== canalObj.url) {
+                                    hls.destroy();
+                                    hls = null;
+                                    video.src = canalObj.url;
+                                    video.play().catch(() => {});
+                                } else {
+                                    hls.startLoad();
+                                }
                                 break;
                             case Hls.ErrorTypes.MEDIA_ERROR:
                                 hls.recoverMediaError();
                                 break;
                             default:
                                 hls.destroy();
-                                video.src = canalObj.url;
+                                video.src = streamUrl;
                                 video.play().catch(() => {});
                                 break;
                         }
                     }
                 });
             } else {
-                video.src = canalObj.url;
+                video.src = streamUrl;
                 video.play().then(() => {
                     setLoadingState(false);
                 }).catch(() => {
@@ -795,14 +811,20 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
             const canaisKBS = parseM3U(m3uLocal);
             const urlLimpa = (url || DEFAULT_IPTV_URL).trim();
+            const isHttpsPage = window.location.protocol === "https:";
             const urlHttps = urlLimpa.replace(/^http:\/\//i, "https://");
 
-            const tentativas = [
-                urlHttps,
+            const tentativas = [];
+            if (!isHttpsPage || /^https:\/\//i.test(urlLimpa)) {
+                tentativas.push(urlLimpa);
+            } else {
+                tentativas.push(urlHttps);
+            }
+            tentativas.push(
                 `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlLimpa)}`,
                 `https://corsproxy.io/?${encodeURIComponent(urlLimpa)}`,
                 `https://api.allorigins.win/raw?url=${encodeURIComponent(urlLimpa)}`
-            ];
+            );
 
             for (const endpoint of tentativas) {
                 try {
@@ -822,7 +844,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             topLoadingBar.classList.remove('active');
             channelLoaderBox.classList.remove('active');
             playerChannelName.innerText = "ERRO AO CARREGAR CONTA";
-            playerChannelGroup.innerText = "CONTA EXPIRADA OU BLOQUEIO HTTP/CORS";
+            playerChannelGroup.innerText = "BLOQUEIO HTTPS/CORS NO SERVIDOR OU PROXY";
             statusText.innerText = "ERRO";
             statusDot.className = "dot loading";
         }
