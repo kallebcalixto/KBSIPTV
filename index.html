@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KBS TV PRO - Smart TV Edition</title>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <style>
         :root {
             --netflix-red: #e50914;
@@ -29,6 +31,69 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
+        }
+
+        /* ================= TELA DE LOGIN GOOGLE ================= */
+        #google-login-gate {
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 16, 20, 0.98);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #google-login-gate.hidden {
+            display: none;
+        }
+
+        .google-login-card {
+            width: 100%;
+            max-width: 390px;
+            background: #18181f;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 28px 22px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+        }
+
+        .google-login-title {
+            font-size: 1.35rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+        }
+
+        .google-login-title span {
+            color: var(--netflix-red);
+        }
+
+        .google-login-desc {
+            font-size: 0.85rem;
+            color: #b5bccb;
+            line-height: 1.45;
+            margin-bottom: 20px;
+        }
+
+        .btn-google-signin {
+            width: 100%;
+            background: #ffffff;
+            color: #111116;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .google-login-error {
+            margin-top: 12px;
+            font-size: 0.78rem;
+            color: #f87171;
+            min-height: 18px;
         }
 
         .top-loading-bar {
@@ -89,7 +154,7 @@
             gap: 10px;
         }
 
-        .source-select {
+        .source-select, .btn-google-signout {
             background: #1f1f24;
             color: #fff;
             border: 2px solid rgba(255, 255, 255, 0.2);
@@ -99,6 +164,7 @@
             font-weight: 700;
             cursor: pointer;
             outline: none;
+            white-space: nowrap;
         }
 
         .btn-trocar-lista {
@@ -351,6 +417,15 @@
 </head>
 <body>
 
+    <div id="google-login-gate">
+        <div class="google-login-card">
+            <div class="google-login-title">📺 KBS TV <span>PRO</span></div>
+            <div class="google-login-desc">Entre com sua conta Google para acessar os canais.</div>
+            <button id="btn-google-signin" type="button" class="btn-google-signin">Entrar com Conta Google</button>
+            <div id="google-login-error" class="google-login-error"></div>
+        </div>
+    </div>
+
     <div id="top-loading-bar" class="top-loading-bar">
         <div class="top-loading-progress"></div>
     </div>
@@ -363,6 +438,7 @@
                 <option value="local">Somente KBS TV</option>
             </select>
             <button id="btn-alternar-lista" class="btn-trocar-lista" type="button">Recarregar Lista (0)</button>
+            <button id="btn-google-signout" class="btn-google-signout" type="button">Sair</button>
             <div class="live-pill">
                 <div id="status-dot" class="dot"></div>
                 <span id="status-text">INICIANDO</span>
@@ -391,6 +467,21 @@
     </div>
 
     <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCUfagnjKRDWlEAuzo__Jgv38r5PRNgdQU",
+            authDomain: "kbsiptv.firebaseapp.com",
+            databaseURL: "https://kbsiptv-default-rtdb.firebaseio.com",
+            projectId: "kbsiptv",
+            storageBucket: "kbsiptv.firebasestorage.app",
+            messagingSenderId: "628016320281",
+            appId: "1:628016320281:web:5a27151e1459483b17bf88",
+            measurementId: "G-Z7H3LMKPQX"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const googleProvider = new firebase.auth.GoogleAuthProvider();
+
         const FIREBASE_REST_URL = "https://kbsiptv-default-rtdb.firebaseio.com/kbs_config/lista_iptv_url.json";
         const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
 
@@ -405,6 +496,13 @@
         ];
 
         let currentIptvUrl = DEFAULT_IPTV_URL;
+        let isGoogleLoggedIn = false;
+        let antiStallStarted = false;
+
+        const googleLoginGate = document.getElementById("google-login-gate");
+        const btnGoogleSignIn = document.getElementById("btn-google-signin");
+        const btnGoogleSignOut = document.getElementById("btn-google-signout");
+        const googleLoginError = document.getElementById("google-login-error");
 
         const video = document.getElementById('video');
         const categoriasBar = document.getElementById('categorias-bar');
@@ -475,6 +573,7 @@
         }
 
         function showUI() {
+            if (!isGoogleLoggedIn) return;
             document.body.classList.remove('hide-ui');
             clearTimeout(uiTimeout);
             uiTimeout = setTimeout(() => {
@@ -493,7 +592,10 @@
         video.addEventListener('waiting', () => setLoadingState(true, "Carregando sinal..."));
 
         function startAntiStall() {
+            if (antiStallStarted) return;
+            antiStallStarted = true;
             setInterval(() => {
+                if (!isGoogleLoggedIn) return;
                 if (currentUrl && !video.paused && canaisArray.length > 0) {
                     if (video.currentTime === lastTime) {
                         stallCount++;
@@ -530,6 +632,10 @@
         }
 
         function tocar(canalObj, elemento, index) {
+            if (!isGoogleLoggedIn) {
+                googleLoginGate.classList.remove("hidden");
+                return;
+            }
             if (!canalObj) return;
             document.querySelectorAll('.roleta-card').forEach(el => el.classList.remove('active'));
             if (elemento) {
@@ -751,6 +857,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
         }
 
         async function iniciarCarregamentoCompleto() {
+            if (!isGoogleLoggedIn) return;
             setLoadingState(true, "Buscando link no Firebase...");
             playerChannelName.innerText = "CONECTANDO AO FIREBASE...";
             playerChannelGroup.innerText = "OBTENDO URL DA LISTA IPTV";
@@ -796,6 +903,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 playerChannelGroup.innerText = err.message + " — CARREGANDO KBS TV LOCAL";
                 roletaTitulo.innerText = "Erro na lista remota: " + err.message;
                 setTimeout(() => {
+                    if (!isGoogleLoggedIn) return;
                     todosCanais = canaisKBS;
                     construirCategorias(todosCanais);
                     selecionarCategoria("Todos", false);
@@ -805,17 +913,56 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
         listaSelect.addEventListener('change', iniciarCarregamentoCompleto);
         btnAlternarLista.addEventListener('click', () => {
+            if (!isGoogleLoggedIn) return;
             listaSelect.value = (listaSelect.value === 'iptv_firebase') ? 'local' : 'iptv_firebase';
             iniciarCarregamentoCompleto();
         });
 
-        window.addEventListener('load', () => {
-            roletaContainer.focus();
-            showUI();
-            iniciarCarregamentoCompleto();
+        btnGoogleSignIn.addEventListener("click", async () => {
+            googleLoginError.innerText = "";
+            btnGoogleSignIn.disabled = true;
+            try {
+                await auth.signInWithPopup(googleProvider);
+            } catch (err) {
+                googleLoginError.innerText = "Falha no login Google: " + (err.message || "tente novamente.");
+            } finally {
+                btnGoogleSignIn.disabled = false;
+            }
+        });
+
+        btnGoogleSignOut.addEventListener("click", async () => {
+            try {
+                await auth.signOut();
+            } catch (_) {}
+        });
+
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                isGoogleLoggedIn = true;
+                googleLoginGate.classList.add("hidden");
+                googleLoginError.innerText = "";
+                roletaContainer.focus();
+                showUI();
+                startAntiStall();
+                iniciarCarregamentoCompleto();
+            } else {
+                isGoogleLoggedIn = false;
+                if (hls) {
+                    hls.stopLoad();
+                    hls.detachMedia();
+                    hls.destroy();
+                    hls = null;
+                }
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+                setLoadingState(false);
+                googleLoginGate.classList.remove("hidden");
+            }
         });
 
         window.addEventListener('keydown', (e) => {
+            if (!isGoogleLoggedIn) return;
             showUI();
 
             if (e.key === '0' || e.keyCode === 48 || e.keyCode === 406) {
@@ -877,8 +1024,6 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 tocar(canaisArray[currentIndex], cardsElements[currentIndex], currentIndex);
             }
         });
-
-        startAntiStall();
     </script>
 </body>
 </html>
