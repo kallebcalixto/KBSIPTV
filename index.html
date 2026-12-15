@@ -482,6 +482,7 @@
         const auth = firebase.auth();
         const googleProvider = new firebase.auth.GoogleAuthProvider();
 
+        const FIREBASE_PRONTOS_REST_URL = "https://kbsiptv-default-rtdb.firebaseio.com/kbs_config/canais_prontos.json";
         const FIREBASE_REST_URL = "https://kbsiptv-default-rtdb.firebaseio.com/kbs_config/lista_iptv_url.json";
         const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
 
@@ -858,9 +859,9 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
         async function iniciarCarregamentoCompleto() {
             if (!isGoogleLoggedIn) return;
-            setLoadingState(true, "Buscando link no Firebase...");
-            playerChannelName.innerText = "CONECTANDO AO FIREBASE...";
-            playerChannelGroup.innerText = "OBTENDO URL DA LISTA IPTV";
+            setLoadingState(true, "Carregando lista pronta...");
+            playerChannelName.innerText = "CARREGANDO LISTA PRONTA...";
+            playerChannelGroup.innerText = "FIREBASE KBS TV PRO";
 
             const canaisKBS = parseM3U(m3uLocal);
 
@@ -870,6 +871,28 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 selecionarCategoria("Todos", false);
                 return;
             }
+
+            try {
+                const rawProntos = await requisicaoXHR(FIREBASE_PRONTOS_REST_URL, 12000);
+                const dadosProntos = JSON.parse(rawProntos);
+                if (dadosProntos && Array.isArray(dadosProntos.canais) && dadosProntos.canais.length > 0) {
+                    const canaisConvertidos = dadosProntos.canais
+                        .filter(c => c && c.url)
+                        .map(c => ({
+                            nome: c.nome || "Canal",
+                            logo: c.logo || "",
+                            grupo: c.grupo || "Geral",
+                            categoria: c.categoria || normalizarCategoria(c.grupo, c.nome),
+                            url: c.url
+                        }));
+                    if (canaisConvertidos.length > 0) {
+                        todosCanais = [...canaisKBS, ...canaisConvertidos];
+                        construirCategorias(todosCanais);
+                        selecionarCategoria("Todos", true);
+                        return;
+                    }
+                }
+            } catch (e) {}
 
             try {
                 const rawJson = await requisicaoXHR(FIREBASE_REST_URL, 10000);
