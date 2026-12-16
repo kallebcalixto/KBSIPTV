@@ -483,6 +483,7 @@
         const googleProvider = new firebase.auth.GoogleAuthProvider();
 
         const FIREBASE_REST_URL = "https://kbsiptv-default-rtdb.firebaseio.com/kbs_config/lista_iptv_url.json";
+        const FIREBASE_CANAIS_PRONTOS_URL = "https://kbsiptv-default-rtdb.firebaseio.com/kbs_config/canais_prontos.json";
         const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
         const RELAY_HTTPS_URL = "https://kbs-relay.studioscrecords.workers.dev";
 
@@ -869,18 +870,41 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
 
         async function iniciarCarregamentoCompleto() {
             if (!isGoogleLoggedIn) return;
-            setLoadingState(true, "Buscando link no Firebase...");
+            setLoadingState(true, "Buscando lista pronta no Firebase...");
             playerChannelName.innerText = "CONECTANDO AO FIREBASE...";
-            playerChannelGroup.innerText = "OBTENDO URL DA LISTA IPTV";
+            playerChannelGroup.innerText = "OBTENDO CANAIS PUBLICADOS";
 
             const canaisKBS = parseM3U(m3uLocal);
 
             if (listaSelect.value === 'local') {
                 todosCanais = canaisKBS;
+                btnAlternarLista.innerText = "Recarregar Lista (" + todosCanais.length + ")";
                 construirCategorias(todosCanais);
                 selecionarCategoria("Todos", false);
                 return;
             }
+
+            try {
+                const rawProntos = await requisicaoXHR(FIREBASE_CANAIS_PRONTOS_URL, 12000);
+                const prontosObj = JSON.parse(rawProntos);
+                if (prontosObj && Array.isArray(prontosObj.canais) && prontosObj.canais.length > 0) {
+                    const canaisDoAdmin = prontosObj.canais.map(c => ({
+                        nome: c.nome || "Canal",
+                        logo: c.logo || "",
+                        grupo: c.grupo || "Geral",
+                        categoria: c.categoria || normalizarCategoria(c.grupo, c.nome),
+                        url: c.url || ""
+                    })).filter(c => c.url);
+
+                    if (canaisDoAdmin.length > 0) {
+                        todosCanais = [...canaisKBS, ...canaisDoAdmin];
+                        btnAlternarLista.innerText = "Recarregar Lista (" + todosCanais.length + ")";
+                        construirCategorias(todosCanais);
+                        selecionarCategoria("Todos", true);
+                        return;
+                    }
+                }
+            } catch (e) {}
 
             try {
                 const rawJson = await requisicaoXHR(FIREBASE_REST_URL, 10000);
@@ -895,7 +919,8 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
             playerChannelGroup.innerText = currentIptvUrl;
 
             try {
-                const textoM3U = await requisicaoXHR(currentIptvUrl, 30000);
+                const urlLista = prepararUrlStream(currentIptvUrl);
+                const textoM3U = await requisicaoXHR(urlLista, 30000);
                 if (!textoM3U || textoM3U.indexOf('#EXTM3U') === -1) {
                     throw new Error("Servidor IPTV retornou lista vazia ou conta vencida");
                 }
@@ -904,6 +929,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                     throw new Error("Nenhum canal encontrado dentro do arquivo M3U");
                 }
                 todosCanais = [...canaisKBS, ...canaisRemotos];
+                btnAlternarLista.innerText = "Recarregar Lista (" + todosCanais.length + ")";
                 construirCategorias(todosCanais);
                 selecionarCategoria("Todos", true);
             } catch (err) {
@@ -916,6 +942,7 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
                 setTimeout(() => {
                     if (!isGoogleLoggedIn) return;
                     todosCanais = canaisKBS;
+                    btnAlternarLista.innerText = "Recarregar Lista (" + todosCanais.length + ")";
                     construirCategorias(todosCanais);
                     selecionarCategoria("Todos", false);
                 }, 3000);
@@ -1038,9 +1065,3 @@ https://live.kbstvpro.com.br/live/canal1.m3u8
     </script>
 </body>
 </html>
-```[cite: 10, 11]
-
-### O que fazer agora
-1. **Confirme o Deploy no Cloudflare:** certifique-se de que clicou em **Deploy** no editor do `kbs-relay` para o código sair do `Hello World!`[cite: 10].
-2. **Salve este `index.html`** e, se for gerar o executável Windows, rode o seu `atualizar.ps1`[cite: 1].
-3. **Teste no site hospedado em `https://`:** abra o player, faça login com o Google e teste o canal `90647` — ele vai passar automaticamente pelo `[https://kbs-relay.studioscrecords.workers.dev](https://kbs-relay.studioscrecords.workers.dev)`[cite: 10, 11]. Se algum canal vier marcado como `[H265]`, lembre-se que o suporte a H.265/HEVC depende do navegador/aparelho.
