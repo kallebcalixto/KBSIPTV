@@ -50,7 +50,7 @@
             color: #cfd5e3;
             margin-bottom: 8px;
         }
-        input[type="text"] {
+        input[type="text"], input[type="password"] {
             width: 100%;
             background: #111116;
             color: #fff;
@@ -61,8 +61,18 @@
             outline: none;
             margin-bottom: 14px;
         }
-        input[type="text"]:focus {
+        input[type="text"]:focus, input[type="password"]:focus {
             border-color: #e50914;
+        }
+        select.filter-select {
+            background: #111116;
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.82rem;
+            font-family: 'Inter', sans-serif;
+            outline: none;
         }
         textarea {
             width: 100%;
@@ -104,6 +114,15 @@
             color: #fff;
             flex: 1;
         }
+        .btn-convert {
+            background: #22c55e;
+            color: #101014;
+            flex: 1;
+        }
+        .btn-github {
+            background: #2563eb;
+            color: #fff;
+        }
         .btn-secondary {
             background: #292933;
             color: #fff;
@@ -138,8 +157,15 @@
             color: #8b92a5;
             word-break: break-all;
         }
+        .gh-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .gh-grid input {
+            margin-bottom: 10px;
+        }
 
-        /* BARRA DE PROJEÇÃO DO TESTE */
         .progress-wrap {
             margin-top: 14px;
             display: none;
@@ -204,19 +230,121 @@
             color: #86efac;
             margin-top: 2px;
         }
+
+        .extracted-wrap {
+            display: none;
+            margin-top: 12px;
+        }
+        .extracted-wrap.visible {
+            display: block;
+        }
+        .extracted-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .stat-pill {
+            background: #111116;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+        .stat-pill span {
+            color: #4ade80;
+        }
+        .filter-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .filter-row input[type="text"] {
+            flex: 1;
+            min-width: 200px;
+            margin-bottom: 0;
+            padding: 10px 12px;
+            font-size: 0.82rem;
+        }
+        .extracted-list {
+            max-height: 360px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-right: 4px;
+        }
+        .canal-row {
+            background: #111116;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .canal-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            object-fit: contain;
+            background: #1a1a20;
+            border: 1px solid rgba(255,255,255,0.08);
+            flex-shrink: 0;
+        }
+        .canal-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .canal-nome {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .canal-meta {
+            font-size: 0.72rem;
+            color: #9aa1b2;
+            margin-top: 2px;
+        }
+        .canal-badge {
+            display: inline-block;
+            background: rgba(229, 9, 20, 0.18);
+            border: 1px solid rgba(229, 9, 20, 0.45);
+            color: #fca5a5;
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            margin-right: 6px;
+        }
+        .canal-url {
+            font-size: 0.7rem;
+            color: #60a5fa;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 3px;
+        }
     </style>
 </head>
 <body>
-    <!-- PAINEL PRINCIPAL (COMO ANTES) -->
+    <!-- PAINEL PRINCIPAL -->
     <div class="card">
         <div class="title">ADMIN <span>KBS TV</span> • LISTA IPTV</div>
-        <div class="sub">Cole o novo link da lista IPTV e salve. O player atualiza automaticamente pelo Firebase.</div>
+        <div class="sub">Cole o novo link da lista IPTV e clique em Converter &amp; Publicar. O player carrega automaticamente via Firebase + Relay HTTPS.</div>
 
         <label for="iptv-url-input">Link da Lista IPTV (.m3u / .m3u8 / get.php)</label>
         <input id="iptv-url-input" type="text" placeholder="http://servidor/get.php?username=...&password=...&type=m3u_plus&output=m3u8">
 
         <div class="actions">
             <button id="btn-salvar" class="btn-save">Salvar Link no Firebase</button>
+            <button id="btn-converter" class="btn-convert">⚡ Converter &amp; Publicar Lista Pronta</button>
             <button id="btn-testar" class="btn-secondary">Testar Link</button>
             <button id="btn-padrao" class="btn-secondary">Restaurar Padrão</button>
         </div>
@@ -227,7 +355,68 @@
         </div>
     </div>
 
-    <!-- TESTADOR ABAIXO PARA COPIAR A QUE FUNCIONA E TROCAR EM CIMA -->
+    <!-- CONFIGURAÇÃO DE TESTE GRÁTIS E VALOR DO PIX -->
+    <div class="card">
+        <div class="title">PLANO, <span>TESTE GRÁTIS</span> &amp; VALOR PIX</div>
+        <div class="sub">Ajuste quantos dias de teste o cliente ganha ao entrar e o valor do Pix sem mexer no código do player.</div>
+        <div class="gh-grid">
+            <div>
+                <label for="plano-dias-teste">Dias de Teste Grátis</label>
+                <input id="plano-dias-teste" type="text" placeholder="Ex.: 7" value="3">
+            </div>
+            <div>
+                <label for="plano-valor-pix">Valor do Pix (R$)</label>
+                <input id="plano-valor-pix" type="text" placeholder="Ex.: 29.90" value="29.90">
+            </div>
+        </div>
+        <label for="plano-dias-ciclo">Validade após pagar o Pix (dias)</label>
+        <input id="plano-dias-ciclo" type="text" placeholder="Ex.: 30" value="30">
+        <div class="actions">
+            <button id="btn-salvar-plano" type="button" class="btn-save">Salvar Teste &amp; Valor no Firebase</button>
+        </div>
+        <div id="plano-status-info" class="current-url">Configuração atual: 3 dias de teste • R$ 29,90 por 30 dias</div>
+    </div>
+
+    <!-- ATUALIZAÇÃO DIRETA NO REPOSITÓRIO GITHUB (OPCIONAL) -->
+    <div class="card">
+        <label>Publicação Direta no Código do GitHub (Opcional)</label>
+        <div class="sub" style="margin-bottom:12px;">Se preencher os dados do seu repositório, ao clicar em <b>Converter &amp; Publicar Lista Pronta</b> o admin também grava a lista dentro do <code>index.html</code> no GitHub.</div>
+        <div class="gh-grid">
+            <input id="gh-owner" type="text" placeholder="Usuário/Org GitHub (ex: kbstv)">
+            <input id="gh-repo" type="text" placeholder="Repositório (ex: kbstv-pro)">
+            <input id="gh-branch" type="text" placeholder="Branch (ex: main)" value="main">
+            <input id="gh-path" type="text" placeholder="Arquivo (ex: index.html)" value="index.html">
+        </div>
+        <input id="gh-token" type="password" placeholder="GitHub Personal Access Token (ghp_... / github_pat_...)">
+        <div class="actions">
+            <button id="btn-gh-sync" type="button" class="btn-github">Publicar Lista Extraída no GitHub Agora</button>
+        </div>
+    </div>
+
+    <!-- VISUALIZAÇÃO DO CONTEÚDO EXTRAÍDO -->
+    <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+            <label style="margin-bottom:0;">Conteúdo Extraído da Lista</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btn-ver-firebase" class="btn-secondary" style="padding:8px 12px; font-size:0.76rem;">Carregar Salvo no Firebase</button>
+                <button type="button" id="btn-toggle-extraido" class="btn-secondary" style="padding:8px 12px; font-size:0.76rem;">Ocultar / Mostrar</button>
+            </div>
+        </div>
+        <div id="extracted-summary" class="current-url" style="margin-top:0;">Nenhum canal extraído exibido ainda. Clique em "Converter &amp; Publicar Lista Pronta" ou "Carregar Salvo no Firebase".</div>
+
+        <div id="extracted-wrap" class="extracted-wrap">
+            <div id="extracted-stats" class="extracted-stats"></div>
+            <div class="filter-row">
+                <input id="filter-search" type="text" placeholder="Buscar canal ou grupo...">
+                <select id="filter-category" class="filter-select">
+                    <option value="ALL">Todas as categorias</option>
+                </select>
+            </div>
+            <div id="extracted-list" class="extracted-list"></div>
+        </div>
+    </div>
+
+    <!-- TESTADOR ABAIXO -->
     <div class="card">
         <label for="batch-urls">Testador de Listas (1 link por linha)</label>
         <textarea id="batch-urls" placeholder="Cole várias listas aqui (uma por linha)..."></textarea>
@@ -263,22 +452,52 @@
         };
 
         const DEFAULT_IPTV_URL = "http://aleatorio.uk/get.php?username=Mauro0954TVBOX&password=92ySbE&type=m3u_plus&output=m3u8";
+        const RELAY_HTTPS_URL = "https://kbs-relay.studioscrecords.workers.dev";
         const DB_PATH = "kbs_config/lista_iptv_url";
+        const DB_CANAIS_PRONTOS_PATH = "kbs_config/canais_prontos";
+        const DB_PLANO_PATH = "kbs_config/plano_assinatura";
 
         const STORAGE_RAW_URLS = "kbs_admin_ultimo_lote_urls_v1";
         const STORAGE_OK_LIST = "kbs_admin_ultimo_teste_ok_v1";
         const STORAGE_STATUS_HTML = "kbs_admin_ultimo_teste_status_v1";
         const STORAGE_PROGRESS = "kbs_admin_ultimo_teste_progresso_v1";
+        const STORAGE_TOP_INPUT = "kbs_admin_top_input_v1";
+        const STORAGE_TOP_STATUS = "kbs_admin_top_status_v1";
+        const STORAGE_EXTRACTED = "kbs_admin_ultimo_extraido_v1";
+        const STORAGE_GH_CFG = "kbs_admin_github_cfg_v1";
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
         const urlInput = document.getElementById("iptv-url-input");
         const btnSalvar = document.getElementById("btn-salvar");
+        const btnConverter = document.getElementById("btn-converter");
         const btnTestar = document.getElementById("btn-testar");
         const btnPadrao = document.getElementById("btn-padrao");
         const statusMsg = document.getElementById("status-msg");
         const currentUrlInfo = document.getElementById("current-url-info");
+
+        const planoDiasTesteInput = document.getElementById("plano-dias-teste");
+        const planoValorPixInput = document.getElementById("plano-valor-pix");
+        const planoDiasCicloInput = document.getElementById("plano-dias-ciclo");
+        const btnSalvarPlano = document.getElementById("btn-salvar-plano");
+        const planoStatusInfo = document.getElementById("plano-status-info");
+
+        const ghOwnerInput = document.getElementById("gh-owner");
+        const ghRepoInput = document.getElementById("gh-repo");
+        const ghBranchInput = document.getElementById("gh-branch");
+        const ghPathInput = document.getElementById("gh-path");
+        const ghTokenInput = document.getElementById("gh-token");
+        const btnGhSync = document.getElementById("btn-gh-sync");
+
+        const btnVerFirebase = document.getElementById("btn-ver-firebase");
+        const btnToggleExtraido = document.getElementById("btn-toggle-extraido");
+        const extractedSummary = document.getElementById("extracted-summary");
+        const extractedWrap = document.getElementById("extracted-wrap");
+        const extractedStats = document.getElementById("extracted-stats");
+        const filterSearch = document.getElementById("filter-search");
+        const filterCategory = document.getElementById("filter-category");
+        const extractedList = document.getElementById("extracted-list");
 
         const batchTextarea = document.getElementById("batch-urls");
         const btnTestarLote = document.getElementById("btn-testar-lote");
@@ -290,6 +509,151 @@
         const progressLabel = document.getElementById("progress-label");
         const progressPct = document.getElementById("progress-pct");
         const progressFill = document.getElementById("progress-fill");
+
+        let canaisExtraidosAtuais = [];
+        let metaExtraidoAtual = {};
+
+        function formatarMoedaBr(num) {
+            return Number(num || 29.9).toFixed(2).replace(".", ",");
+        }
+
+        function atualizarResumoPlano(cfg) {
+            const diasTeste = Math.max(1, parseInt(cfg && cfg.dias_teste, 10) || 3);
+            const valorPix = Math.max(1, parseFloat(String((cfg && cfg.valor_pix) ?? "29.90").replace(",", ".")) || 29.9);
+            const diasCiclo = Math.max(1, parseInt(cfg && cfg.dias_ciclo, 10) || 30);
+            planoStatusInfo.innerText = `Configuração ativa: ${diasTeste} dias de teste • R$ ${formatarMoedaBr(valorPix)} por ${diasCiclo} dias`;
+        }
+
+        db.ref(DB_PLANO_PATH).on("value", (snap) => {
+            const cfg = snap.val() || { dias_teste: 3, valor_pix: 29.9, dias_ciclo: 30 };
+            planoDiasTesteInput.value = cfg.dias_teste ?? 3;
+            planoValorPixInput.value = cfg.valor_pix ?? 29.9;
+            planoDiasCicloInput.value = cfg.dias_ciclo ?? 30;
+            atualizarResumoPlano(cfg);
+        });
+
+        btnSalvarPlano.addEventListener("click", async () => {
+            const diasTeste = Math.max(1, parseInt(planoDiasTesteInput.value, 10) || 0);
+            const valorPix = Math.max(1, parseFloat(String(planoValorPixInput.value || "").replace(",", ".")) || 0);
+            const diasCiclo = Math.max(1, parseInt(planoDiasCicloInput.value, 10) || 0);
+
+            if (!diasTeste || !valorPix || !diasCiclo) {
+                setStatus("Preencha dias de teste, valor do Pix e dias do plano com números válidos.", "err");
+                return;
+            }
+
+            btnSalvarPlano.disabled = true;
+            setStatus("Salvando configuração de teste e valor do Pix no Firebase...", "warn");
+            try {
+                const payload = {
+                    dias_teste: diasTeste,
+                    valor_pix: Number(valorPix.toFixed(2)),
+                    dias_ciclo: diasCiclo,
+                    atualizado_em: new Date().toISOString()
+                };
+                await db.ref(DB_PLANO_PATH).set(payload);
+                atualizarResumoPlano(payload);
+                setStatus(`Salvo! Teste de ${diasTeste} dia(s) e Pix de R$ ${formatarMoedaBr(valorPix)} (${diasCiclo} dias).`, "ok");
+            } catch (err) {
+                setStatus("Erro ao salvar plano: " + (err.message || "falha"), "err");
+            } finally {
+                btnSalvarPlano.disabled = false;
+            }
+        });
+
+        function salvarConfigGitHub() {
+            try {
+                localStorage.setItem(STORAGE_GH_CFG, JSON.stringify({
+                    owner: ghOwnerInput.value.trim(),
+                    repo: ghRepoInput.value.trim(),
+                    branch: ghBranchInput.value.trim() || "main",
+                    path: ghPathInput.value.trim() || "index.html",
+                    token: ghTokenInput.value.trim()
+                }));
+            } catch (_) {}
+        }
+
+        [ghOwnerInput, ghRepoInput, ghBranchInput, ghPathInput, ghTokenInput].forEach(el => {
+            el.addEventListener("input", salvarConfigGitHub);
+        });
+
+        function gerarM3uEmbutidoParaIndex(canais) {
+            const linhas = [
+                "#EXTM3U",
+                '#EXTINF:-1 tvg-id="kbstv.colombo" tvg-name="KBS TV Colombo" tvg-logo="https://yt3.googleusercontent.com/2IVQ9GRPg3OFWtm9qEC4DiHyiKHc-wmUCtR3pPEVhNT0o4gO-HlzWYUxYOS4EKaJ3kys40Gt-Pc=s900-c-k-c0x00ffffff-no-rj" group-title="KBS TV",KBS TV COLOMBO',
+                "https://live.kbstvpro.com.br/live/canal1.m3u8"
+            ];
+            canais.forEach(c => {
+                const nome = String(c.nome || "Canal").replace(/\r?\n/g, " ");
+                const logo = String(c.logo || "").replace(/"/g, "");
+                const grupo = String(c.grupo || c.categoria || "Geral").replace(/"/g, "");
+                const url = String(c.url || "").trim();
+                if (!url) return;
+                linhas.push(`#EXTINF:-1 tvg-logo="${logo}" group-title="${grupo}",${nome}`);
+                linhas.push(url);
+            });
+            return linhas.join("\n");
+        }
+
+        async function publicarListaNoGitHub(canais) {
+            const owner = ghOwnerInput.value.trim();
+            const repo = ghRepoInput.value.trim();
+            const branch = ghBranchInput.value.trim() || "main";
+            const filePath = ghPathInput.value.trim() || "index.html";
+            const token = ghTokenInput.value.trim();
+
+            if (!owner || !repo || !token) {
+                return { skipped: true };
+            }
+
+            const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`;
+            const headers = {
+                "Accept": "application/vnd.github+json",
+                "Authorization": `Bearer ${token}`,
+                "X-GitHub-Api-Version": "2022-11-28"
+            };
+
+            const getResp = await fetch(apiUrl, { headers });
+            if (!getResp.ok) {
+                throw new Error(`GitHub GET falhou (HTTP ${getResp.status})`);
+            }
+            const fileData = await getResp.json();
+            const binaryStr = atob(fileData.content.replace(/\n/g, ""));
+            const bytes = Uint8Array.from(binaryStr, ch => ch.charCodeAt(0));
+            const htmlAtual = new TextDecoder("utf-8").decode(bytes);
+
+            const m3uNovo = gerarM3uEmbutidoParaIndex(canais).replace(/`/g, "'").replace(/\$\{/g, "$ {");
+            const regexM3uLocal = /const m3uLocal = `[\s\S]*?`;/;
+            if (!regexM3uLocal.test(htmlAtual)) {
+                throw new Error("Bloco 'const m3uLocal = `...`;' não encontrado no arquivo do GitHub.");
+            }
+
+            const htmlAtualizado = htmlAtual.replace(regexM3uLocal, `const m3uLocal = \`\n${m3uNovo}\n\`;`);
+            const utf8Bytes = new TextEncoder().encode(htmlAtualizado);
+            let binNovo = "";
+            for (let i = 0; i < utf8Bytes.length; i++) {
+                binNovo += String.fromCharCode(utf8Bytes[i]);
+            }
+            const base64Novo = btoa(binNovo);
+
+            const putUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+            const putResp = await fetch(putUrl, {
+                method: "PUT",
+                headers: { ...headers, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    message: `Atualiza lista IPTV (${canais.length} canais) via Admin KBS TV`,
+                    content: base64Novo,
+                    sha: fileData.sha,
+                    branch
+                })
+            });
+
+            if (!putResp.ok) {
+                throw new Error(`GitHub PUT falhou (HTTP ${putResp.status})`);
+            }
+
+            return { skipped: false, ok: true };
+        }
 
         function atualizarBarraProgresso(concluidos, total, textoExtra = "") {
             if (!total || total <= 0) {
@@ -309,11 +673,157 @@
         function setStatus(text, type = "") {
             statusMsg.className = type;
             statusMsg.innerText = text;
+            try {
+                localStorage.setItem(STORAGE_TOP_STATUS, JSON.stringify({ text, type }));
+            } catch (_) {}
         }
 
         function atualizarInfoAtual(url) {
             currentUrlInfo.innerText = "Link ativo no Firebase: " + (url || DEFAULT_IPTV_URL);
         }
+
+        function escaparHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderizarListaFiltrada() {
+            const termo = filterSearch.value.trim().toLowerCase();
+            const catSel = filterCategory.value;
+
+            const filtrados = canaisExtraidosAtuais.filter(c => {
+                const matchCat = (catSel === "ALL") || ((c.categoria || "Outros") === catSel);
+                if (!matchCat) return false;
+                if (!termo) return true;
+                const alvo = `${c.nome || ""} ${c.grupo || ""} ${c.categoria || ""} ${c.url || ""}`.toLowerCase();
+                return alvo.includes(termo);
+            });
+
+            extractedList.innerHTML = "";
+            if (!filtrados.length) {
+                extractedList.innerHTML = `<div class="current-url" style="text-align:center; padding:16px;">Nenhum canal corresponde ao filtro atual.</div>`;
+                return;
+            }
+
+            const exibidos = filtrados.slice(0, 250);
+            const frag = document.createDocumentFragment();
+
+            exibidos.forEach(canal => {
+                const row = document.createElement("div");
+                row.className = "canal-row";
+                const logoSrc = canal.logo || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='38' height='38'><rect width='38' height='38' fill='%231a1a20'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' fill='%239aa1b2' font-size='11' font-family='sans-serif'>TV</text></svg>";
+                row.innerHTML = `
+                    <img class="canal-logo" src="${escaparHtml(logoSrc)}" alt="" onerror="this.style.display='none'">
+                    <div class="canal-info">
+                        <div class="canal-nome">${escaparHtml(canal.nome || "Canal")}</div>
+                        <div class="canal-meta">
+                            <span class="canal-badge">${escaparHtml(canal.categoria || "Outros")}</span>
+                            <span>Grupo: ${escaparHtml(canal.grupo || "Geral")}</span>
+                        </div>
+                        <div class="canal-url">${escaparHtml(canal.url || "")}</div>
+                    </div>
+                `;
+                frag.appendChild(row);
+            });
+
+            extractedList.appendChild(frag);
+
+            if (filtrados.length > exibidos.length) {
+                const aviso = document.createElement("div");
+                aviso.className = "current-url";
+                aviso.style.textAlign = "center";
+                aviso.innerText = `Exibindo os primeiros ${exibidos.length} de ${filtrados.length} canais filtrados. Use a busca ou categoria para refinar.`;
+                extractedList.appendChild(aviso);
+            }
+        }
+
+        function exibirCanaisExtraidos(canais, meta = {}) {
+            canaisExtraidosAtuais = Array.isArray(canais) ? canais : [];
+            metaExtraidoAtual = meta || {};
+
+            if (!canaisExtraidosAtuais.length) {
+                extractedWrap.classList.remove("visible");
+                extractedSummary.innerText = "Nenhum canal extraído disponível para exibir.";
+                return;
+            }
+
+            const categoriasSet = new Set();
+            canaisExtraidosAtuais.forEach(c => categoriasSet.add(c.categoria || "Outros"));
+            const categoriasOrdenadas = [...categoriasSet].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+            const categoriaAnterior = filterCategory.value;
+            filterCategory.innerHTML = `<option value="ALL">Todas as categorias (${canaisExtraidosAtuais.length})</option>`;
+            categoriasOrdenadas.forEach(cat => {
+                const qtd = canaisExtraidosAtuais.filter(c => (c.categoria || "Outros") === cat).length;
+                const opt = document.createElement("option");
+                opt.value = cat;
+                opt.innerText = `${cat} (${qtd})`;
+                filterCategory.appendChild(opt);
+            });
+            if ([...filterCategory.options].some(o => o.value === categoriaAnterior)) {
+                filterCategory.value = categoriaAnterior;
+            }
+
+            const totalBruto = meta.totalExtraido || canaisExtraidosAtuais.length;
+            const totalPublicado = canaisExtraidosAtuais.length;
+            const viaRelay = meta.viaRelay || 0;
+            const modoTexto = meta.modo ? ` • Modo: ${meta.modo}` : "";
+            const dataTexto = meta.atualizadoEm ? ` • Atualizado: ${new Date(meta.atualizadoEm).toLocaleString("pt-BR")}` : "";
+
+            extractedSummary.innerText = `Origem: ${meta.origem || "Lista IPTV"}${modoTexto}${dataTexto}`;
+            extractedStats.innerHTML = `
+                <div class="stat-pill">Extraídos: <span>${totalBruto}</span></div>
+                <div class="stat-pill">Publicados: <span>${totalPublicado}</span></div>
+                <div class="stat-pill">Categorias: <span>${categoriasOrdenadas.length}</span></div>
+                <div class="stat-pill">Streams HTTP (Relay): <span>${viaRelay}</span></div>
+            `;
+
+            extractedWrap.classList.add("visible");
+            renderizarListaFiltrada();
+
+            try {
+                localStorage.setItem(STORAGE_EXTRACTED, JSON.stringify({
+                    canais: canaisExtraidosAtuais,
+                    meta: metaExtraidoAtual
+                }));
+            } catch (_) {}
+        }
+
+        filterSearch.addEventListener("input", renderizarListaFiltrada);
+        filterCategory.addEventListener("change", renderizarListaFiltrada);
+
+        btnToggleExtraido.addEventListener("click", () => {
+            if (!canaisExtraidosAtuais.length) return;
+            extractedWrap.classList.toggle("visible");
+        });
+
+        btnVerFirebase.addEventListener("click", async () => {
+            btnVerFirebase.disabled = true;
+            extractedSummary.innerText = "Buscando lista pronta salva no Firebase...";
+            try {
+                const snap = await db.ref(DB_CANAIS_PRONTOS_PATH).once("value");
+                const dados = snap.val();
+                if (!dados || !Array.isArray(dados.canais) || !dados.canais.length) {
+                    extractedSummary.innerText = "Nenhuma lista pronta encontrada no Firebase ainda.";
+                    return;
+                }
+                const viaRelay = dados.canais.filter(c => String(c.url || "").startsWith("http://")).length;
+                exibirCanaisExtraidos(dados.canais, {
+                    origem: dados.origem || "",
+                    totalExtraido: dados.total || dados.canais.length,
+                    atualizadoEm: dados.atualizado_em || "",
+                    viaRelay,
+                    modo: "Firebase"
+                });
+            } catch (err) {
+                extractedSummary.innerText = "Erro ao ler lista do Firebase: " + (err.message || "falha");
+            } finally {
+                btnVerFirebase.disabled = false;
+            }
+        });
 
         function criarCardVerde(url, res) {
             const row = document.createElement("div");
@@ -328,9 +838,12 @@
             row.querySelector("button").addEventListener("click", async () => {
                 urlInput.value = url;
                 try {
+                    localStorage.setItem(STORAGE_TOP_INPUT, url);
+                } catch (_) {}
+                try {
                     await navigator.clipboard.writeText(url);
                 } catch (_) {}
-                setStatus("Link copiado para o campo de cima! Clique em 'Salvar Link no Firebase'.", "ok");
+                setStatus("Link copiado para o campo de cima! Clique em 'Converter & Publicar Lista Pronta'.", "ok");
             });
             batchResults.appendChild(row);
         }
@@ -346,11 +859,33 @@
 
         function restaurarUltimoTesteSalvo() {
             try {
+                const topInputSaved = localStorage.getItem(STORAGE_TOP_INPUT);
+                const topStatusSavedJson = localStorage.getItem(STORAGE_TOP_STATUS);
                 const rawSaved = localStorage.getItem(STORAGE_RAW_URLS);
                 const okSavedJson = localStorage.getItem(STORAGE_OK_LIST);
                 const statusSaved = localStorage.getItem(STORAGE_STATUS_HTML);
                 const progressSavedJson = localStorage.getItem(STORAGE_PROGRESS);
+                const extractedSavedJson = localStorage.getItem(STORAGE_EXTRACTED);
+                const ghCfgSavedJson = localStorage.getItem(STORAGE_GH_CFG);
 
+                if (ghCfgSavedJson) {
+                    const gh = JSON.parse(ghCfgSavedJson);
+                    if (gh.owner) ghOwnerInput.value = gh.owner;
+                    if (gh.repo) ghRepoInput.value = gh.repo;
+                    if (gh.branch) ghBranchInput.value = gh.branch;
+                    if (gh.path) ghPathInput.value = gh.path;
+                    if (gh.token) ghTokenInput.value = gh.token;
+                }
+                if (topInputSaved !== null) {
+                    urlInput.value = topInputSaved;
+                }
+                if (topStatusSavedJson) {
+                    const st = JSON.parse(topStatusSavedJson);
+                    if (st && st.text) {
+                        statusMsg.className = st.type || "";
+                        statusMsg.innerText = st.text;
+                    }
+                }
                 if (rawSaved !== null) {
                     batchTextarea.value = rawSaved;
                 }
@@ -370,8 +905,20 @@
                         okItems.forEach(item => criarCardVerde(item.url, item.res));
                     }
                 }
+                if (extractedSavedJson) {
+                    const ex = JSON.parse(extractedSavedJson);
+                    if (ex && Array.isArray(ex.canais) && ex.canais.length) {
+                        exibirCanaisExtraidos(ex.canais, ex.meta || {});
+                    }
+                }
             } catch (_) {}
         }
+
+        urlInput.addEventListener("input", () => {
+            try {
+                localStorage.setItem(STORAGE_TOP_INPUT, urlInput.value);
+            } catch (_) {}
+        });
 
         batchTextarea.addEventListener("input", () => {
             try {
@@ -386,7 +933,9 @@
                 urlInput.value = ativa;
             }
             atualizarInfoAtual(ativa);
-            setStatus("Pronto", "ok");
+            if (!localStorage.getItem(STORAGE_TOP_STATUS)) {
+                setStatus("Pronto", "ok");
+            }
         }, (err) => {
             setStatus("Erro ao ler Firebase: " + err.message, "err");
         });
@@ -409,6 +958,9 @@
 
         btnPadrao.addEventListener("click", async () => {
             urlInput.value = DEFAULT_IPTV_URL;
+            try {
+                localStorage.setItem(STORAGE_TOP_INPUT, DEFAULT_IPTV_URL);
+            } catch (_) {}
             setStatus("Restaurando link padrão...");
             try {
                 await db.ref(DB_PATH).set(DEFAULT_IPTV_URL);
@@ -419,7 +971,7 @@
             }
         });
 
-        function fetchComTimeout(url, timeoutMs = 1800) {
+        function fetchComTimeout(url, timeoutMs = 2500) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
             return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
@@ -434,21 +986,165 @@
         }
 
         async function checarListaTurbo(url) {
-            const directPromise = fetchComTimeout(url, 1800)
+            const relayUrl = `${RELAY_HTTPS_URL}/?url=${encodeURIComponent(url)}`;
+            const relayPromise = fetchComTimeout(relayUrl, 3000)
+                .then(lerInicioOuTexto)
+                .then(r => ({ ok: true, canais: r.canais, modo: "KBS Relay" }));
+
+            const directPromise = fetchComTimeout(url, 2000)
                 .then(lerInicioOuTexto)
                 .then(r => ({ ok: true, canais: r.canais, modo: "Direto" }));
 
-            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-            const proxyPromise = fetchComTimeout(proxyUrl, 2200)
-                .then(lerInicioOuTexto)
-                .then(r => ({ ok: true, canais: r.canais, modo: "Proxy" }));
-
             try {
-                return await Promise.any([directPromise, proxyPromise]);
+                return await Promise.any([relayPromise, directPromise]);
             } catch (_) {
                 return { ok: false, canais: 0, modo: "" };
             }
         }
+
+        function normalizarCategoriaAdmin(grupoRaw, nomeCanal) {
+            const texto = ((grupoRaw || "") + " " + (nomeCanal || "")).toLowerCase();
+            if (texto.indexOf("kbs") !== -1) return "KBS TV";
+            if (texto.indexOf("filme") !== -1 || texto.indexOf("cinema") !== -1 || texto.indexOf("movie") !== -1 || texto.indexOf("telecine") !== -1 || texto.indexOf("hbo") !== -1) return "Filmes";
+            if (texto.indexOf("infantil") !== -1 || texto.indexOf("kids") !== -1 || texto.indexOf("desenho") !== -1 || texto.indexOf("cartoon") !== -1 || texto.indexOf("nick") !== -1) return "Infantil";
+            if (texto.indexOf("document") !== -1 || texto.indexOf("history") !== -1 || texto.indexOf("discovery") !== -1 || texto.indexOf("nat geo") !== -1 || texto.indexOf("animal") !== -1) return "Documentários";
+            if (texto.indexOf("aberta") !== -1 || texto.indexOf("globo") !== -1 || texto.indexOf("sbt") !== -1 || texto.indexOf("record") !== -1 || texto.indexOf("band") !== -1 || texto.indexOf("rede tv") !== -1 || texto.indexOf("cultura") !== -1) return "TV Aberta";
+            if (texto.indexOf("varied") !== -1 || texto.indexOf("entreten") !== -1 || texto.indexOf("show") !== -1 || texto.indexOf("multishow") !== -1 || texto.indexOf("gnt") !== -1) return "Variedades";
+            const limpo = (grupoRaw || "Outros").replace("CANAIS | ", "").replace("Canais | ", "").trim();
+            return limpo || "Outros";
+        }
+
+        function normalizarUrlStreamAdmin(url) {
+            return String(url || "").trim();
+        }
+
+        function extrairCanaisM3UProntos(textoM3U) {
+            const lines = String(textoM3U || "").split(/\r?\n/);
+            const canais = [];
+            let viaRelay = 0;
+            let atual = null;
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                if (line.indexOf('#EXTINF:') === 0) {
+                    const commaIdx = line.lastIndexOf(',');
+                    const nome = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : "Canal";
+                    const logoMatch = line.match(/tvg-logo="([^"]+)"/);
+                    const logoRaw = logoMatch ? logoMatch[1].trim() : "";
+                    const grupoMatch = line.match(/group-title="([^"]+)"/);
+                    let grupo = grupoMatch ? grupoMatch[1] : "Geral";
+                    grupo = grupo.replace("CANAIS | ", "").replace("Canais | ", "").trim() || "Geral";
+                    atual = {
+                        nome: nome || "Canal",
+                        logo: logoRaw,
+                        grupo: grupo,
+                        categoria: normalizarCategoriaAdmin(grupo, nome)
+                    };
+                } else if (line.indexOf('https://') === 0 || line.indexOf('http://') === 0) {
+                    if (atual) {
+                        const urlFinal = normalizarUrlStreamAdmin(line);
+                        if (urlFinal.indexOf('http://') === 0) {
+                            viaRelay++;
+                        }
+                        atual.url = urlFinal;
+                        canais.push(atual);
+                        atual = null;
+                    }
+                }
+            }
+            return { canais, viaRelay };
+        }
+
+        async function baixarTextoCompletoM3U(url) {
+            const relayUrl = `${RELAY_HTTPS_URL}/?url=${encodeURIComponent(url)}`;
+            const relayPromise = fetchComTimeout(relayUrl, 15000).then(async (resp) => {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                const txt = await resp.text();
+                if (!txt.includes("#EXTM3U")) throw new Error("Sem #EXTM3U");
+                return { txt, modo: "KBS Relay" };
+            });
+
+            const directPromise = fetchComTimeout(url, 12000).then(async (resp) => {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                const txt = await resp.text();
+                if (!txt.includes("#EXTM3U")) throw new Error("Sem #EXTM3U");
+                return { txt, modo: "Direto" };
+            });
+
+            return await Promise.any([relayPromise, directPromise]);
+        }
+
+        btnConverter.addEventListener("click", async () => {
+            const linkAlvo = urlInput.value.trim();
+            if (!linkAlvo) {
+                setStatus("Cole ou copie um link válido antes de converter.", "err");
+                return;
+            }
+            btnConverter.disabled = true;
+            setStatus("Extraindo canais do link e gerando lista pronta...", "warn");
+            try {
+                const { txt, modo } = await baixarTextoCompletoM3U(linkAlvo);
+                const { canais: canaisProntos, viaRelay } = extrairCanaisM3UProntos(txt);
+                if (!canaisProntos.length) {
+                    throw new Error("Nenhum canal válido encontrado dentro da lista.");
+                }
+                const limiteCanais = canaisProntos.slice(0, 1500);
+                const agoraIso = new Date().toISOString();
+                await db.ref(DB_PATH).set(linkAlvo);
+                await db.ref(DB_CANAIS_PRONTOS_PATH).set({
+                    atualizado_em: agoraIso,
+                    origem: linkAlvo,
+                    total: limiteCanais.length,
+                    canais: limiteCanais
+                });
+                atualizarInfoAtual(linkAlvo);
+                exibirCanaisExtraidos(limiteCanais, {
+                    origem: linkAlvo,
+                    modo,
+                    totalExtraido: canaisProntos.length,
+                    viaRelay,
+                    atualizadoEm: agoraIso
+                });
+
+                let ghInfo = "";
+                try {
+                    const ghRes = await publicarListaNoGitHub(limiteCanais);
+                    if (!ghRes.skipped && ghRes.ok) {
+                        ghInfo = " + index.html atualizado no GitHub!";
+                    }
+                } catch (ghErr) {
+                    ghInfo = ` (Aviso GitHub: ${ghErr.message})`;
+                }
+
+                setStatus(`Voilá! ${limiteCanais.length} canais extraídos (${modo}) e publicados prontos no Firebase${ghInfo}`, "ok");
+            } catch (err) {
+                setStatus("Erro ao converter lista: " + (err.message || "verifique o link."), "err");
+            } finally {
+                btnConverter.disabled = false;
+            }
+        });
+
+        btnGhSync.addEventListener("click", async () => {
+            if (!canaisExtraidosAtuais.length) {
+                setStatus("Extraia ou carregue os canais antes de publicar no GitHub.", "err");
+                return;
+            }
+            btnGhSync.disabled = true;
+            setStatus("Gravando lista dentro do index.html no GitHub...", "warn");
+            try {
+                const res = await publicarListaNoGitHub(canaisExtraidosAtuais);
+                if (res.skipped) {
+                    setStatus("Preencha Usuário, Repositório e Token do GitHub acima primeiro.", "err");
+                } else {
+                    setStatus(`Sucesso! ${canaisExtraidosAtuais.length} canais gravados direto no index.html do GitHub.`, "ok");
+                }
+            } catch (err) {
+                setStatus("Falha ao atualizar GitHub: " + err.message, "err");
+            } finally {
+                btnGhSync.disabled = false;
+            }
+        });
 
         btnTestar.addEventListener("click", async () => {
             const linkTeste = urlInput.value.trim() || DEFAULT_IPTV_URL;
